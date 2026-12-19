@@ -124,7 +124,7 @@ const BASE = join(realpathSync(BASE_ARG), `run-${new Date().toISOString().replac
 mkdirSync(BASE);
 const results = [];
 // n/a: cenário que não existe nesta plataforma; manual: depende de um passo do dono (rastreio F5 com analyze-trace).
-// O rastreio F5 foi aposentado em 19/12/2026 (decisão do dono): não é mais exigido para liberar uma versão no Windows.
+// O rastreio F5 foi aposentado em 19/12/2026 (decisão do dono): não é mais exigido para liberar uma versão no Windows e só roda com --only F5.
 // Conferida antes de cada lançamento que gasta cota (sem rodar na versão trocada) e ao registrar (troca durante o
 // cenário invalida o resultado dele).
 const assertAgySame = (id, pending = null) => {
@@ -140,7 +140,8 @@ const record = (id, status, evidence) => {
   assertAgySame(id, { status, evidence });
   results.push({ id, status, pass: status === "pass", evidence }); console.log(`${status.toUpperCase()} ${id}: ${JSON.stringify(evidence).slice(0, 400)}`);
 };
-const want = (id) => !ONLY || ONLY.includes(id);
+// F5 (rastreio do Process Monitor) foi aposentado em 19/12/2026: só roda quando pedido em --only, fora do veredito padrão.
+const want = (id) => (id === "F5" ? !!ONLY?.includes("F5") : !ONLY || ONLY.includes(id));
 let geminiRuns = 0; // só execuções nativas observadas (evento init do agy)
 
 // Manifesto do ~/.gemini do dono sem seguir links: tipo, alvo do link e hash do conteúdo dos arquivos.
