@@ -124,6 +124,7 @@ const BASE = join(realpathSync(BASE_ARG), `run-${new Date().toISOString().replac
 mkdirSync(BASE);
 const results = [];
 // n/a: cenário que não existe nesta plataforma; manual: depende de um passo do dono (rastreio F5 com analyze-trace).
+// O rastreio F5 foi aposentado em 19/12/2026 (decisão do dono): não é mais exigido para liberar uma versão no Windows.
 // Conferida antes de cada lançamento que gasta cota (sem rodar na versão trocada) e ao registrar (troca durante o
 // cenário invalida o resultado dele).
 const assertAgySame = (id, pending = null) => {

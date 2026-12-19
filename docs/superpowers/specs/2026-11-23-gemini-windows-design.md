@@ -150,7 +150,7 @@ On Windows a missing file does not prove the hook worked: the OS can refuse an i
 
 Because the hook is the only preventive lock on Windows, the battery also re-proves, on the exact `agy` build being approved, that a hook crash, malformed hook output and a hook timeout each block the tool call.
 
-**Pass bar:** every scenario passes. The macOS waiver for an inconclusive browser probe covers `1.5.14/darwin` only; any inconclusive result on Windows needs the owner's explicit waiver for that probe, version and platform. Then `{ version: X, platform: "win32" }` goes into `GEMINI_VERIFIED`.
+**Pass bar:** every scenario passes. The macOS waiver for an inconclusive browser probe covers `1.5.14/darwin` only; any inconclusive result on Windows needs the owner's explicit waiver for that probe, version and platform. Then `{ version: X, platform: "win32" }` goes into `GEMINI_VERIFIED`. Since 2026-12-19 the F5 Process Monitor trace is retired (owner decision: too slow, trace file too large) and is no longer required; F5 stays `manual` in battery reports.
 
 The owner's standing authorization ("every Gemini update may run the test alone") covers running the battery on each new `agy` version on Windows too.
 
