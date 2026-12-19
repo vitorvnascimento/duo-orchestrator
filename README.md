@@ -93,7 +93,7 @@ Claude (Opus 5.5, brain)  ── writes the HTML/CSS
 | Node.js 22.12 or newer, and Git | [nodejs.org](https://nodejs.org) (or `brew install node`) |
 | Claude Code CLI 2.1.280 or newer, with a Pro or Max plan | `npm install -g @anthropic-ai/claude-code`, then `claude` and `/login` |
 | Codex CLI with a ChatGPT Plus or Pro account | `npm install -g @openai/codex`, then `codex login` |
-| Optional: Antigravity CLI (`agy` 1.5.30 to 1.6.1; 1.6.1 on macOS only for now) | Only for the Gemini executor. Details in the [full guide](docs/guide.md#gemini-executor-opt-in). |
+| Optional: Antigravity CLI (`agy` 1.5.30, 1.5.31, 1.5.32 or 1.6.1; 1.6.1 on macOS only for now) | Only for the Gemini executor. Details in the [full guide](docs/guide.md#gemini-executor-opt-in). |
 
 The VS Code extensions do not put the CLIs on your PATH, so install the CLIs even if you use the extensions. Check with `claude --version` and `codex --version`. One account is enough to start, but duo is built to combine them.
 

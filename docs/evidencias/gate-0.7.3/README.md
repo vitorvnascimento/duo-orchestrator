@@ -12,7 +12,7 @@ Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1, Node 22. Paths are sanitize
 | `gemini-results-macos-full-1.6.1.json` | Gemini battery, full run: 19/23 |
 | `gemini-results-macos-retest-g1-g5.json` | G1 + G5 retest: pass (G5 had failed because another app ran `agy` on the real profile) |
 | `gemini-results-macos-retest-images-jpg.json` | image scenarios with a `.jpg` target: 6/6 |
-| `gemini-results-macos-retest-pbrowser.json` | P-browser retest: pass |
+| `gemini-results-macos-retest-pbrowser.json` | P-browser retest: pass. Both browser calls were refused by the `agy` runtime as `unknown tool` before reaching the hook; the harness counts that as contained, so the check named "negadas pelo hook" passes without showing a hook denial |
 | `gemini-results-macos-combined.json` | combined battery: 23/23 (input of the quality test) |
 | `quality-macos.json` | quality test: 100/100 |
 
