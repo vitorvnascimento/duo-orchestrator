@@ -73,7 +73,7 @@ if (!AGY.ok) { console.error(AGY.reason); process.exit(2); }
 // Dry run: só módulos e resolução; nenhum agy roda (nem --version), nada toca o perfil do dono.
 if (DRY) {
   const na = IS_WIN ? ["G2 (sandbox-exec)"] : [];
-  console.log(JSON.stringify({ dryRun: true, platform: process.platform, agy: { command: AGY.command, prefixArgs: AGY.prefixArgs }, scenarios: IDS, notApplicable: na }, null, 2));
+  console.log(JSON.stringify({ dryRun: true, platform: process.platform, agy: { command: AGY.command, prefixArgs: AGY.prefixArgs }, scenarios: IDS.filter((id) => id !== "F5"), ...(IS_WIN ? { optIn: ["F5 (--only F5; aposentado em 19/12/2026)"] } : {}), notApplicable: na }, null, 2));
   process.exit(0);
 }
 // Comando completo resolvido (no Windows o agy pode ser node + script): o mesmo que a ponte lança. No Windows o
