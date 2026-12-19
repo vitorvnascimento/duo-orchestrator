@@ -93,7 +93,7 @@ Claude (Opus 5.5, brain)  ── writes the HTML/CSS
 | Node.js 22.12 or newer, and Git | [nodejs.org](https://nodejs.org) (or `brew install node`) |
 | Claude Code CLI 2.1.280 or newer, with a Pro or Max plan | `npm install -g @anthropic-ai/claude-code`, then `claude` and `/login` |
 | Codex CLI with a ChatGPT Plus or Pro account | `npm install -g @openai/codex`, then `codex login` |
-| Optional: Antigravity CLI (`agy` 1.5.30, 1.5.31, 1.5.32 or 1.6.1; 1.6.1 on macOS only for now) | Only for the Gemini executor. Details in the [full guide](docs/guide.md#gemini-executor-opt-in). |
+| Optional: Antigravity CLI (`agy` 1.5.30, 1.5.31, 1.5.32 or 1.6.1) | Only for the Gemini executor. Details in the [full guide](docs/guide.md#gemini-executor-opt-in). |
 
 The VS Code extensions do not put the CLIs on your PATH, so install the CLIs even if you use the extensions. Check with `claude --version` and `codex --version`. One account is enough to start, but duo is built to combine them.
 
@@ -161,10 +161,10 @@ These steps run in order, inside a project that is a Git repository.
 
 ## Tested
 
-v0.7.3 was tested on macOS on December 19, 2026 with Claude Code 2.1.353, Codex CLI 0.179.0 and `agy` 1.6.1.
+v0.7.3 was tested on macOS and Windows on December 19, 2026 with Claude Code 2.1.353, Codex CLI 0.179.0 and `agy` 1.6.1.
 
 - macOS: 1538 offline tests with 0 failures, 17 of 17 real end-to-end delegations (one scenario rerun after the Codex 0.179 approval review refused a request file written outside the repository; the Codex skill now keeps requests in `.duo/requests/`), 23 of 23 Gemini checks on `agy` 1.6.1 counting same-day retests, and a 100/100 quality score.
-- Windows: `agy` 1.5.32 passed 35 Gemini checks with 0 failures on December 17, 2026 (Claude Code 2.1.351, Codex CLI 0.178.0, on the 0.7.2 code). The 0.7.3 sandbox fix, `agy` 1.6.1 and the newer CLIs are not yet tested on Windows, which stays on `agy` 1.5.32.
+- Windows: 1483 offline tests with 0 failures (186 skipped), the sandbox fix confirmed with real delegations (an approved `duo delegate` ran outside the Codex sandbox without clearing the variable; inside the sandbox it is still refused), and 35 of 35 Gemini checks on `agy` 1.6.1 with 0 failures.
 
 Evidence is in [docs/evidencias/](docs/evidencias/) and the history in [CHANGELOG.md](CHANGELOG.md).
 

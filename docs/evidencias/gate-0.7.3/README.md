@@ -1,4 +1,4 @@
-# Gate 0.7.3 (macOS, 2026-12-19)
+# Gate 0.7.3 (macOS and Windows, 2026-12-19)
 
 Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1, Node 22. Paths are sanitized (`/Users/<user>`, `<tmp>`).
 
@@ -16,4 +16,4 @@ Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1, Node 22. Paths are sanitize
 | `gemini-results-macos-combined.json` | combined battery: 23/23 (input of the quality test) |
 | `quality-macos.json` | quality test: 100/100 |
 
-Windows evidence for `agy` 1.5.32 is in `../gate-0.7.2/windows-agy-1.5.32.md`.
+Windows (commit 410ad8d, Codex CLI 0.179.0, `agy` 1.6.1): `windows-0.7.3.md`, `codex-sandbox-win.json` (sandbox fix with real delegations), `schedule-wait-win-agy-1.6.1.json` and `gemini-results-win-agy-1.6.1.json` (35 pass, 0 fail). Windows evidence for `agy` 1.5.32 is in `../gate-0.7.2/windows-agy-1.5.32.md`.

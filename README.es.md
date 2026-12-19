@@ -93,7 +93,7 @@ Claude (Opus 5.5, cerebro)  ── escribe el HTML/CSS
 | Node.js 22.12 o más nuevo, y Git | [nodejs.org](https://nodejs.org) (o `brew install node`) |
 | CLI de Claude Code 2.1.280 o más nueva, con plan Pro o Max | `npm install -g @anthropic-ai/claude-code`, luego `claude` y `/login` |
 | CLI de Codex con cuenta ChatGPT Plus o Pro | `npm install -g @openai/codex`, luego `codex login` |
-| Opcional: CLI de Antigravity (`agy` 1.5.30, 1.5.31, 1.5.32 o 1.6.1; la 1.6.1 por ahora solo en macOS) | Solo para el ejecutor Gemini. Detalles en la [guía completa](docs/guide.md#gemini-executor-opt-in) (en inglés y portugués). |
+| Opcional: CLI de Antigravity (`agy` 1.5.30, 1.5.31, 1.5.32 o 1.6.1) | Solo para el ejecutor Gemini. Detalles en la [guía completa](docs/guide.md#gemini-executor-opt-in) (en inglés y portugués). |
 
 Las extensiones de VS Code no ponen las CLI en el PATH, así que instala las CLI aunque ya uses las extensiones. Compruébalo con `claude --version` y `codex --version`. Con una cuenta basta para empezar, pero duo está hecho para combinar las dos.
 
@@ -161,10 +161,10 @@ Los pasos van en orden, dentro de un proyecto que sea un repositorio Git.
 
 ## Probado
 
-La v0.7.3 se probó en macOS el 19/12/2026 con Claude Code 2.1.353, Codex CLI 0.179.0 y `agy` 1.6.1.
+La v0.7.3 se probó en macOS y Windows el 19/12/2026 con Claude Code 2.1.353, Codex CLI 0.179.0 y `agy` 1.6.1.
 
 - macOS: 1538 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta (un escenario repetido después de que la revisión de aprobaciones de Codex 0.179 rechazara una solicitud guardada fuera del repositorio; la skill de Codex ahora mantiene las solicitudes en `.duo/requests/`), 23 de 23 comprobaciones de Gemini en `agy` 1.6.1 contando repeticiones del mismo día y una nota de calidad de 100/100.
-- Windows: `agy` 1.5.32 pasó 35 comprobaciones de Gemini con 0 fallos el 17/12/2026 (Claude Code 2.1.351, Codex CLI 0.178.0, con el código de la 0.7.2). La corrección del sandbox de la 0.7.3, `agy` 1.6.1 y las CLI nuevas aún no se probaron en Windows, que sigue en `agy` 1.5.32.
+- Windows: 1483 pruebas sin conexión con 0 fallos (186 omitidas), la corrección del sandbox confirmada con delegaciones reales (un `duo delegate` aprobado se ejecutó fuera del sandbox de Codex sin borrar la variable; dentro del sandbox sigue rechazado) y 35 de 35 comprobaciones de Gemini en `agy` 1.6.1 con 0 fallos.
 
 La evidencia está en [docs/evidencias/](docs/evidencias/) y el historial en [CHANGELOG.md](CHANGELOG.md).
 
