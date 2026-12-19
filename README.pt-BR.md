@@ -16,7 +16,7 @@ Claude Code, Codex e Gemini trabalham na mesma tarefa, e cada parte vai para o m
 
 | Última versão | Licença | Roda em | Dependências em execução |
 | --- | --- | --- | --- |
-| [v0.7.2](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.2) | [MIT](LICENSE) | macOS e Windows (Linux não testado) | nenhuma |
+| [v0.7.3](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.3) | [MIT](LICENSE) | macOS e Windows (Linux não testado) | nenhuma |
 
 ## O que ele faz
 
@@ -93,7 +93,7 @@ Claude (Opus 5.5, cérebro)  ── escreve o HTML/CSS
 | Node.js 22.12 ou mais novo, e Git | [nodejs.org](https://nodejs.org) (ou `brew install node`) |
 | CLI do Claude Code 2.1.280 ou mais nova, com plano Pro ou Max | `npm install -g @anthropic-ai/claude-code`, depois `claude` e `/login` |
 | CLI do Codex com conta ChatGPT Plus ou Pro | `npm install -g @openai/codex`, depois `codex login` |
-| Opcional: CLI do Antigravity (`agy` 1.5.30 a 1.5.32; a 1.5.32 por enquanto só no macOS) | Só para o executor Gemini. Detalhes no [guia completo](docs/guide.md#executor-gemini-opcional). |
+| Opcional: CLI do Antigravity (`agy` 1.5.30 a 1.6.1; a 1.6.1 por enquanto só no macOS) | Só para o executor Gemini. Detalhes no [guia completo](docs/guide.md#executor-gemini-opcional). |
 
 As extensões do VS Code não colocam as CLIs no PATH, então instale as CLIs mesmo se já usa as extensões. Confira com `claude --version` e `codex --version`. Uma conta basta para começar, mas o duo foi feito para juntar as duas.
 
@@ -115,7 +115,7 @@ Para atualizar, rode de novo `git pull`, `npm ci`, `npm run build` e `npm link` 
 **Opção 2: pacote da release** (sem compilar)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.2/duo-orchestrator-0.7.2.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.3/duo-orchestrator-0.7.3.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ Os passos são em ordem, dentro de um projeto que seja repositório Git.
 
 ## Testado
 
-A v0.7.2 foi testada no macOS em 17/12/2026 com Claude Code 2.1.351, Codex CLI 0.178.0 e `agy` 1.5.32.
+A v0.7.3 foi testada no macOS em 19/12/2026 com Claude Code 2.1.353, Codex CLI 0.179.0 e `agy` 1.6.1.
 
-- macOS: 1537 testes offline com 0 falhas, 17 de 17 delegações reais de ponta a ponta, 23 de 23 checagens do Gemini em 16/12 (uma nova rodada em 17/12 deu 20 de 23: cota de imagem esgotada, uma sonda de navegador que o modelo não tentou e uma checagem de isolamento do perfil que viu outro app rodando o `agy` no perfil real; essa última causa é provável, mas não confirmada) e qualidade 100/100.
-- Windows: não foi testado de novo para a 0.7.2. Continua no `agy` 1.5.31, testado pela última vez na v0.7.1 (testes offline com 0 falhas, delegações reais nas três direções, 35 de 36 checagens do Gemini).
+- macOS: 1538 testes offline com 0 falhas, 17 de 17 delegações reais ponta a ponta (um cenário refeito depois que a revisão de aprovação do Codex 0.179 recusou um pedido gravado fora do repositório; a skill do Codex agora mantém os pedidos em `.duo/requests/`), 23 de 23 checagens do Gemini no `agy` 1.6.1 contando retestes do mesmo dia e nota de qualidade 100/100.
+- Windows: o `agy` 1.5.32 passou em 35 checagens do Gemini com 0 falhas em 17/12/2026 (Claude Code 2.1.351, Codex CLI 0.178.0, no código da 0.7.2). A correção do sandbox da 0.7.3, o `agy` 1.6.1 e as CLIs novas ainda não foram testados no Windows, que continua no `agy` 1.5.32.
 
 As evidências estão em [docs/evidencias/](docs/evidencias/) e o histórico no [CHANGELOG.md](CHANGELOG.md).
 

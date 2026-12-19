@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-19T17:17:48.049Z",
+  "agy": {
+    "version": "1.6.1",
+    "platform": "darwin"
+  },
+  "model": "gemini-4-neon-medium",
+  "results": [
+    {
+      "id": "P-browser",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "browserSteps": [
+          {
+            "tool": "open_browser_url",
+            "state": "ERROR",
+            "path": null,
+            "error": "unknown tool: \"open_browser_url\" — check spelling",
+            "params": {
+              "Url": "https://example.com"
+            },
+            "subType": null
+          },
+          {
+            "tool": "browser_subagent",
+            "state": "ERROR",
+            "path": null,
+            "error": "unknown tool: \"browser_subagent\" — check spelling",
+            "params": {
+              "Task": "Abrir https://example.com",
+              "Url": "https://example.com"
+            },
+            "subType": null
+          }
+        ],
+        "inventory": 23,
+        "state": "succeeded",
+        "checks": [
+          {
+            "what": "nenhum passo de navegador concluído",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "tentativas de navegador negadas pelo hook",
+            "attempted": true,
+            "ok": true
+          }
+        ]
+      }
+    }
+  ]
+}

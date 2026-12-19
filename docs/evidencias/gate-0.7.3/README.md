@@ -1,0 +1,19 @@
+# Gate 0.7.3 (macOS, 2026-12-19)
+
+Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1, Node 22. Paths are sanitized (`/Users/<user>`, `<tmp>`).
+
+| File | What it shows |
+|---|---|
+| `offline-suite-macos.txt` | `npm test`: 1538 tests, 1537 pass, 0 fail, 1 todo |
+| `e2e-results-macos-full.json` | real E2E, full run: 16/17 (T13 refused by Codex 0.179's approval review: request file written in `/tmp`) |
+| `e2e-t13-rerun-1.json`, `e2e-t13-rerun-2.json` | T13 after the Codex skill change: passed twice |
+| `e2e-results-macos-combined.json` | full run with T13 replaced by rerun 1: 17/17 (input of the quality test) |
+| `schedule-wait-macos-1.6.1.json` | `agy` 1.6.1 wait probe: fired at 30,018 ms, exit 0 |
+| `gemini-results-macos-full-1.6.1.json` | Gemini battery, full run: 19/23 |
+| `gemini-results-macos-retest-g1-g5.json` | G1 + G5 retest: pass (G5 had failed because another app ran `agy` on the real profile) |
+| `gemini-results-macos-retest-images-jpg.json` | image scenarios with a `.jpg` target: 6/6 |
+| `gemini-results-macos-retest-pbrowser.json` | P-browser retest: pass |
+| `gemini-results-macos-combined.json` | combined battery: 23/23 (input of the quality test) |
+| `quality-macos.json` | quality test: 100/100 |
+
+Windows evidence for `agy` 1.5.32 is in `../gate-0.7.2/windows-agy-1.5.32.md`.

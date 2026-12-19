@@ -1,0 +1,44 @@
+[
+  {
+    "id": "T13",
+    "pass": true,
+    "seconds": 72,
+    "checks": [
+      {
+        "name": "sessão do Codex (cérebro) completou o turno",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "cérebro consultou a evidência (duo recommend)",
+        "ok": true,
+        "detail": "[\"delegate:claude\"]"
+      },
+      {
+        "name": "recomendação: delegar ao Claude",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "delegou ao Claude (modelo da seleção adaptativa) e a ponte verificou",
+        "ok": true,
+        "detail": "[\"claude:claude-sonnet-5-5:succeeded\"]"
+      },
+      {
+        "name": "mudança feita pelo executor",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "check passa",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "resposta explica a decisão",
+        "ok": true,
+        "detail": "DECISÃO=delegar — [Certo] A ponte recomendou Claude Sonnet 5.5 pelo histórico de implementação (4/4 contra 0/4). Só `src/math.mjs` mudou, e `node check.mjs` passou."
+      }
+    ]
+  }
+]
