@@ -6,7 +6,7 @@
 // Não há ranking fixo de fornecedores: sem evidência suficiente, a recomendação diz isso.
 import { dirname, extname, join } from "node:path";
 import { readdirSync, existsSync } from "node:fs";
-import { describeSource, isAgyPlanner, type Capability, type Catalog, type ModelInfo } from "../adapters/catalog.js";
+import { describeSource, inCodexSandbox, isAgyPlanner, type Capability, type Catalog, type ModelInfo } from "../adapters/catalog.js";
 import { compareModelVersions, selectEffort, tierOf, type Tier } from "../adapters/tiers.js";
 import { assessComplexity, sensitiveScope, tierRank } from "./complexity.js";
 import { quotaBlock, quotaStates } from "./quota.js";
@@ -181,15 +181,15 @@ export async function liveAvailability(store: Store, cfg: DuoConfig, env: NodeJS
       const auth = await checkAuth(executor, resolved, cfg, paths, env);
       // Na delegação, cwd/flags só são definitivos no plano (pode ser outra worktree).
       // A seleção não autoriza execução: o gate final sempre inspeciona essas settings.
-      const inCodexSandbox = Boolean(env.CODEX_SANDBOX) || env.CODEX_SANDBOX_NETWORK_DISABLED === "1";
+      const sandboxed = inCodexSandbox(env);
       // Dentro do sandbox do Codex o app-server não abre (config/read indisponível): conflitos que só dizem
       // "não verificável" são adiados; duo delegate recusa rodar no sandbox e confere tudo de novo fora dele.
       // Conflitos detectados de fato continuam bloqueando.
-      const deferred = inCodexSandbox ? new Set(auth.unverifiableConflicts ?? []) : new Set<string>();
+      const deferred = sandboxed ? new Set(auth.unverifiableConflicts ?? []) : new Set<string>();
       const conflicts = deferSettingsToPlan ? [] : auth.conflicts.filter((c) => !deferred.has(c));
       const block = authBlockReason({ ...auth, conflicts });
       if (deferred.size && !deferSettingsToPlan) reasons.push("configuração do Codex não verificável dentro do sandbox do Codex; a ponte confere de novo ao delegar (fora do sandbox)");
-      if (block && inCodexSandbox && (auth.method === "none" || auth.method === "unknown") && conflicts.length === 0) {
+      if (block && sandboxed && (auth.method === "none" || auth.method === "unknown") && conflicts.length === 0) {
         // Dentro do sandbox do Codex o status de outro cliente pode não ser legível (Keychain, rede); não é indisponibilidade.
         reasons.push("login não verificável dentro do sandbox do Codex; a ponte confere de novo ao delegar (fora do sandbox)");
       } else if (block) {
@@ -225,7 +225,7 @@ export async function liveAvailability(store: Store, cfg: DuoConfig, env: NodeJS
       const v = r.ok ? r.stdout.trim() || null : null;
       if (profileError) gReasons.push(`sonda do agy: ${profileError}`);
       else if (!isVerifiedAgy(v, platform, gem.verified)) gReasons.push(`agy ${agyVersionLabel(v)} não verificado`);
-      else if (Boolean(env.CODEX_SANDBOX) || env.CODEX_SANDBOX_NETWORK_DISABLED === "1") {
+      else if (inCodexSandbox(env)) {
         // Dentro do sandbox do Codex o sandbox-exec aninhado não é verificável e o Keychain pode não ser legível:
         // inconclusivo é adiado (o delegate repete fora do sandbox); login identificado como não aceito bloqueia.
         // O binário precisa existir; só o teste aninhado é adiado.

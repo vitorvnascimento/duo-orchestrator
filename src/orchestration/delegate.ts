@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, closeSync, constants as fsConstants, cpSync, fchmodSync, openSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { AGY_FLAGS, CODEX_EXEC_FLAGS, CLAUDE_FLAGS, probe, probeAgy, type Capabilities } from "../adapters/capabilities.js";
-import { findModel, loadCatalog, modelKey, recheckCodexQuota, reportedMatchesRequested, sameBaseModel, sameModelIdentity, type Catalog, type ModelInfo } from "../adapters/catalog.js";
+import { findModel, inCodexSandbox, loadCatalog, modelKey, recheckCodexQuota, reportedMatchesRequested, sameBaseModel, sameModelIdentity, type Catalog, type ModelInfo } from "../adapters/catalog.js";
 import { collectCodexEvidence, readRolloutEvidence, sha256File } from "../adapters/codex-rollout.js";
 import { canonicalAppId, ComputerUseCollector, sanitizeComputerUseLine } from "../adapters/computer-use-evidence.js";
 import { ClaudeAdapter } from "../adapters/claude.js";
@@ -393,7 +393,7 @@ export async function delegate(opts: DelegateOptions): Promise<DelegateOutcome> 
   }
   // Dentro do sandbox do Codex (cérebro Codex sem aprovação de escalada) o executor não consegue iniciar: recusa
   // antes de criar task, sem gastar invocação nem tentativa da cadeia.
-  if (env.CODEX_SANDBOX || env.CODEX_SANDBOX_NETWORK_DISABLED === "1") {
+  if (inCodexSandbox(env)) {
     return invalid("duo delegate está rodando dentro do sandbox do Codex, onde o executor não inicia (rede, login e ~/.codex ficam indisponíveis). Peça aprovação para executar este comando fora do sandbox e rode de novo; nada foi executado nem contabilizado.", [], EXIT.blocked);
   }
   let top: string | null;

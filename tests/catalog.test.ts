@@ -1,10 +1,11 @@
 // Descoberta de modelos: cadeia de fontes (app-server estável → debug models → último catálogo bom → config).
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { catalogPath, catalogTtlMs, cachedCatalog, findModel, invalidateCatalog, checkCodexCatalogContract, discover, loadCatalog, validateModelListPage, type Catalog } from "../src/adapters/catalog.js";
+import { catalogPath, catalogTtlMs, cachedCatalog, findModel, inCodexSandbox, invalidateCatalog, checkCodexCatalogContract, discover, loadCatalog, validateModelListPage, type Catalog } from "../src/adapters/catalog.js";
 import { isPidAlive } from "../src/adapters/process.js";
 import { loadConfig } from "../src/config.js";
 import { delegate } from "../src/orchestration/delegate.js";
@@ -284,5 +285,27 @@ describe("cache por versão e modelos configurados", () => {
       assert.ok(c.providers.claude.models.every((m) => m.source === "discovered"));
       assert.ok(c.providers.codex.models.every((m) => m.source === "discovered"));
     }
+  });
+});
+
+describe("detecção do sandbox do Codex", () => {
+  it("CODEX_SANDBOX decide; a flag de rede sozinha só conta onde a gravação fora do workspace falha", () => {
+    const dir = mkdtempSync(join(tmpdir(), "duo-sbx-"));
+    const file = join(dir, "arquivo");
+    writeFileSync(file, "");
+    const net = { CODEX_SANDBOX_NETWORK_DISABLED: "1" };
+    const check = (env: NodeJS.ProcessEnv, platform: NodeJS.Platform, root: string) => inCodexSandbox(env, platform, root, []);
+    assert.equal(check({ CODEX_SANDBOX: "seatbelt" }, "darwin", dir), true);
+    assert.equal(check({}, "linux", join(file, "x")), false, "sem nenhuma variável não há teste");
+    assert.equal(check(net, "darwin", join(file, "x")), false, "o Seatbelt sempre define CODEX_SANDBOX");
+    // Comando aprovado fora do sandbox herda a flag de rede (Windows, codex-cli 0.178.0): a gravação passa.
+    assert.equal(check(net, "win32", dir), false);
+    assert.equal(check(net, "linux", dir), false);
+    assert.deepEqual(readdirSync(dir), ["arquivo"], "a sonda não deixa resto");
+    assert.equal(check(net, "win32", join(file, "x")), true, "gravação recusada conta como sandbox");
+    // Workspace ou pasta temporária: graváveis também dentro do sandbox, a sonda não distingue e o bloqueio fica.
+    assert.equal(inCodexSandbox(net, "linux", join(dir, "estado"), [dir]), true);
+    assert.equal(inCodexSandbox(net, "linux", dir, [dir]), true);
+    assert.equal(existsSync(join(dir, "estado")), false, "nada é criado quando o bloqueio fica");
   });
 });

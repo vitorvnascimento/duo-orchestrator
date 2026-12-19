@@ -1354,7 +1354,7 @@ describe("catálogo das contas, mesmo fornecedor e arte", () => {
 describe("sandbox do Codex", () => {
   it("bateria real T15: duo delegate dentro do sandbox do Codex recusa antes de executar e não cria task", async () => {
     const s = setup();
-    for (const extra of [{ CODEX_SANDBOX: "seatbelt" }, { CODEX_SANDBOX_NETWORK_DISABLED: "1" }] as Record<string, string>[]) {
+    for (const extra of [{ CODEX_SANDBOX: "seatbelt" }, { CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1" }] as Record<string, string>[]) {
       const out = await run(s, baseRequest("claude"), {}, extra);
       assert.equal(out.exitCode, 3, "EXIT.blocked");
       assert.match(String(out.summary.error), /sandbox do Codex/);

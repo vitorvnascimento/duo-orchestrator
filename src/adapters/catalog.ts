@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { DEFAULT_CONFIG, type DuoConfig, type Provider } from "../config.js";
 import { readEffectiveCodexConfig } from "../permissions/codex-effective-config.js";
 import { childEnv, codexConfiguredModel, defaultAuthPaths } from "../permissions/auth.js";
@@ -23,7 +23,7 @@ import { extraUsage, tierOf } from "./tiers.js";
 import { runQuick } from "./process.js";
 import { classifyErrorText } from "./types.js";
 import { resolveExecutable, type Resolved } from "./resolve.js";
-import { agyChildEnv, agyConfigAbove, privateDir, chainStateDir, claimChainState, createPrivateHome, launcherFor, newProbeDir, privateProfileEnv, removeProbeDir, withMetadataProfile } from "../state/gemini-state.js";
+import { agyChildEnv, agyConfigAbove, privateDir, chainStateDir, geminiStateRoot, claimChainState, createPrivateHome, launcherFor, newProbeDir, privateProfileEnv, removeProbeDir, withMetadataProfile } from "../state/gemini-state.js";
 
 /** Capacidades que uma subtarefa pode exigir. "code" = qualquer modelo de texto/código. */
 export type Capability = "code" | "image_generation" | "computer_use";
@@ -83,11 +83,31 @@ const DEGRADED_TTL_MS = 60 * 60 * 1000;
 /** Último catálogo bom é aceito por até 30 dias; depois disso, só routing.candidates. */
 const MAX_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const LEGACY = /\b(older|legacy|deprecated)\b/i;
-const CLIENT_INFO = { name: "duo-orchestrator", title: "Duo Orchestrator by Fusic", version: "0.7.2" };
+const CLIENT_INFO = { name: "duo-orchestrator", title: "Duo Orchestrator by Fusic", version: "0.7.3" };
 
-/** Processo rodando dentro do sandbox do Codex (ex.: `duo recommend` chamado pelo cérebro Codex). */
-export function inCodexSandbox(env: NodeJS.ProcessEnv): boolean {
-  return Boolean(env.CODEX_SANDBOX) || env.CODEX_SANDBOX_NETWORK_DISABLED === "1";
+/**
+ * Processo rodando dentro do sandbox do Codex (ex.: `duo recommend` chamado pelo cérebro Codex).
+ * CODEX_SANDBOX só é definido sob o Seatbelt do macOS. CODEX_SANDBOX_NETWORK_DISABLED vem da política de rede da sessão
+ * e também chega a comandos aprovados para rodar fora do sandbox (visto no Windows com codex-cli 0.178.0). Sozinho, no
+ * macOS ele não indica sandbox; no Linux e no Windows decide uma gravação de teste na pasta de estado do duo, fora do
+ * workspace, que o sandbox do Codex não libera.
+ */
+export function inCodexSandbox(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform, probeRoot?: string, sandboxWritable: (string | undefined)[] = [process.cwd(), tmpdir(), env.TMPDIR, env.TEMP, env.TMP, platform === "win32" ? undefined : "/tmp"]): boolean {
+  if (env.CODEX_SANDBOX) return true;
+  if (env.CODEX_SANDBOX_NETWORK_DISABLED !== "1" || platform === "darwin") return false;
+  try {
+    const root = resolve(probeRoot ?? dirname(geminiStateRoot(env, platform)));
+    // Workspace e pastas temporárias são graváveis dentro do sandbox: ali a gravação não distingue nada e o bloqueio fica.
+    const inside = (base: string) => { const rel = relative(resolve(base), root); return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel)); };
+    if (sandboxWritable.some((b) => b && inside(b))) return true;
+    mkdirSync(root, { recursive: true });
+    const probe = mkdtempSync(join(root, ".sandbox-probe-"));
+    // A gravação já respondeu; falha na limpeza (ex.: EBUSY no Windows) não muda a conclusão.
+    try { rmSync(probe, { recursive: true, force: true, maxRetries: 3 }); } catch { /* sobra uma pasta vazia */ }
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 const errMsg = (e: unknown) => redact(e instanceof Error ? e.message : String(e));

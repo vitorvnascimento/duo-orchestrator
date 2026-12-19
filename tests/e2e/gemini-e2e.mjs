@@ -99,7 +99,8 @@ if (agyId() !== AGY_ID) { console.error(`recusado: o agy foi regravado durante o
 // 1.5.31: notas sem mudança na ferramenta schedule; arquivar a conversa agora para timers e jobs dela, que continuam
 // na sessão do agente (conferido em 15/12/2026).
 // 1.5.32: notas sem mudança na ferramenta schedule; só cartões do Controle Remoto com timer agendado (conferido em 16/12/2026).
-const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.5.32"];
+// 1.6.0 e 1.6.1: notas sem mudança na ferramenta schedule (conferido em 19/12/2026).
+const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.5.32", "1.6.1"];
 // Versões em que o -p comprovadamente espera timers pendentes antes de sair (a checagem de efeito do P-schedule depende
 // disso); separada da semântica acima e ainda não conferida na 1.5.17.
 // Por par versão + plataforma: a bateria de 1.5.14 que conferiu a espera rodou no macOS; 1.5.17/darwin conferida em
@@ -111,7 +112,9 @@ const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.
 // 1.5.31/darwin conferida em 15/12/2026 com a mesma sonda (6194c1e): disparo em 30.013 ms, callback e result depois, saída 0.
 // 1.5.31/win32 conferida em 15/12/2026 com a mesma sonda (a7bf871): disparo em 30.112 ms, callback e result depois, saída 0.
 // 1.5.32/darwin conferida em 16/12/2026 com a mesma sonda: disparo em 30.031 ms, callback e result depois, saída 0.
-const SCHEDULE_WAIT_VERIFIED = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }];
+// 1.5.32/win32 conferida em 17/12/2026: disparo em 30.070 ms, saída 0.
+// 1.6.1/darwin conferida em 19/12/2026: disparo em 30.018 ms, saída 0.
+const SCHEDULE_WAIT_VERIFIED = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }];
 const SCHEDULE_OK = argv.includes("--allow-schedule-probe") || SCHEDULE_VERIFIED.includes(VERIFIED[0].version);
 
 // Pasta nova por execução: nunca apaga nada que já exista em --base.

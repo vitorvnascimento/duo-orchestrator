@@ -13,7 +13,7 @@ import { resolveExecutable } from "../adapters/resolve.js";
 import { ConfigError, configPath, DEFAULT_CONFIG, loadConfig, type DuoConfig, type Provider } from "../config.js";
 import { findGit, git, repoRoot } from "../git.js";
 import { redact } from "../redact.js";
-import { cachedCatalog, checkCodexCatalogContract, describeSource } from "../adapters/catalog.js";
+import { cachedCatalog, checkCodexCatalogContract, describeSource, inCodexSandbox } from "../adapters/catalog.js";
 import { cliUpdateWarnings, loadCliLatest, type FetchLike } from "../adapters/cli-latest.js";
 import { Store } from "../state/store.js";
 import { geminiImageQuotaOut } from "../orchestration/gemini-image.js";
@@ -254,7 +254,7 @@ export async function doctor(cwd: string, env: NodeJS.ProcessEnv = process.env, 
   if (mce === null || mce > 4) {
     warnings.push(`limits.maxConcurrentExecutors=${mce === null ? "null (sem limite)" : mce} acima do recomendado (4): cada executor (Codex ou agy) sobe processos e MCPs próprios; acompanhe a memória. O orçamento por run (limits.maxDelegationsPerRun=${effectiveCfg.limits.maxDelegationsPerRun}) também limita o paralelismo de uma orquestração.`);
   }
-  if (env.CODEX_SANDBOX_NETWORK_DISABLED === "1" || env.CODEX_SANDBOX) {
+  if (inCodexSandbox(env)) {
     warnings.push("processo rodando dentro do sandbox do Codex: `duo delegate` precisará de aprovação para executar fora do sandbox (rede e login do executor).");
   }
   if (root && !ignored) warnings.push(".duo/ não está no .gitignore do projeto (duo init propõe a linha)");
