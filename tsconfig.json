@@ -13,7 +13,6 @@
     "noFallthroughCasesInSwitch": true,
     "exactOptionalPropertyTypes": false,
     "resolveJsonModule": true,
-    "esModuleInterop": false,
     "skipLibCheck": true,
     "sourceMap": false,
     "declaration": false

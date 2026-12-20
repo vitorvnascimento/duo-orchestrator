@@ -7,7 +7,7 @@
 
 **Claude Code and Codex working together in your VS Code, each part of the task handled by the model best suited to it, using the official CLIs and your own subscriptions.**
 
-**Duo Orchestrator by Fusic** (`duo-orchestrator`) is a local bridge that lets **Claude Code** and **OpenAI Codex** work together through their official CLIs and your own subscriptions (no API keys; optional user-authorized loopback proxy). You talk normally to Claude Code (or Codex). When a task has different parts, such as code and an illustration, the agent you opened (the **brain**) uses the `duo-delegate` skill to send each part to the best available model in your connected accounts: Opus 5.5 for code and GPT-6-Astra for art, for example. The `duo` bridge runs the executor's CLI and **independently verifies the result** (changed files, scope, diffs, acceptance tests and valid images) before returning it to the brain. It records which model actually ran, reading Codex's own session log. Install with `git clone … && npm ci && npm run build && npm link` (or the release `.tgz`), run `duo init --apply` inside a Git project, and use `/duo-delegate` in Claude Code or `$duo-delegate` in Codex. Documentation is available in English and Portuguese.
+**Duo Orchestrator by Fusic** (`duo-orchestrator`) is a local bridge that lets **Claude Code** and **OpenAI Codex** work together through their official CLIs and your own subscriptions (no API keys; optional user-authorized loopback proxy). You talk normally to Claude Code (or Codex). When a task has different parts, such as code and an illustration, the agent you opened (the **brain**) uses the `duo-delegate` skill to send each part to the best available model in your connected accounts: Opus 5.5 for code and GPT-6-Astra for art, for example. The `duo` bridge runs the executor's CLI and **independently verifies the result** (changed files, scope, diffs, acceptance tests and valid images) before returning it to the brain. It records which model actually ran, reading Codex's own session log. Install with `git clone … && npm ci --include=optional && npm run build && npm link` (or the release `.tgz`), run `duo init --apply` inside a Git project, and use `/duo-delegate` in Claude Code or `$duo-delegate` in Codex. Documentation is available in English and Portuguese.
 
 ```text
 You: "/duo-delegate build the home page and a robot illustration at assets/robo.png"
@@ -50,7 +50,7 @@ You can use just one of the two accounts, but the project's goal is to combine b
 ```bash
 git clone https://github.com/vitorvnascimento/duo-orchestrator.git duo-orchestrator
 cd duo-orchestrator
-npm ci          # install development dependencies
+npm ci --include=optional  # install development dependencies
 npm run build   # compile explicitly, even if prepare was blocked
 npm link        # make the duo command available on PATH
 duo --version
@@ -60,13 +60,15 @@ To update later, run these commands in the cloned duo installation directory (al
 
 ```bash
 git pull
-npm ci
+npm ci --include=optional
 npm run build
 npm link
 duo --version
 ```
 
 Recent npm versions may block automatic install scripts, including `prepare` in some installation modes. Run `npm run build` explicitly after `git pull`; `npm link` links the local package and its `duo` command globally. Keep npm's script protections enabled ([npm link](https://github.com/npm/cli/blob/latest/docs/lib/content/commands/npm-link.md), [npm script approval](https://github.com/npm/cli/blob/latest/docs/lib/content/commands/npm-approve-scripts.md)). To run the offline tests (no model is invoked): `npm test`.
+
+Building from source uses TypeScript 7's native compiler, an optional dependency (hence `--include=optional`): it needs macOS 13+ on a Mac and 64-bit Node (x64 or ARM64) on Windows. On older systems, use option 2.
 
 **Option 2 — prebuilt release package (no compilation):**
 
@@ -485,7 +487,7 @@ Each task delegated to Codex records, from Codex's own session rollout, the effe
 
 ## Contributing
 
-Issues and pull requests are welcome. Before submitting: `npm ci && npm test` (all offline). The real suite (`tests/e2e/real-e2e.mjs`) and quality test (`tests/e2e/quality-test.mjs`) consume your subscription quota and only run with `--confirm-quota`.
+Issues and pull requests are welcome. Before submitting: `npm ci --include=optional && npm test` (all offline). The real suite (`tests/e2e/real-e2e.mjs`) and quality test (`tests/e2e/quality-test.mjs`) consume your subscription quota and only run with `--confirm-quota`.
 
 ## License
 
@@ -545,7 +547,7 @@ Você pode usar só uma das duas contas, mas o objetivo do projeto é combinar a
 ```bash
 git clone https://github.com/vitorvnascimento/duo-orchestrator.git duo-orchestrator
 cd duo-orchestrator
-npm ci          # instala as dependências de desenvolvimento
+npm ci --include=optional  # instala as dependências de desenvolvimento
 npm run build   # compila explicitamente, mesmo se prepare foi bloqueado
 npm link        # coloca o comando duo no PATH
 duo --version
@@ -555,13 +557,15 @@ Para atualizar depois, rode estes comandos na pasta clonada da instalação do d
 
 ```bash
 git pull
-npm ci
+npm ci --include=optional
 npm run build
 npm link
 duo --version
 ```
 
 Versões recentes do npm podem bloquear scripts automáticos de instalação, incluindo `prepare` em alguns modos de instalação. Rode `npm run build` explicitamente após `git pull`; `npm link` liga globalmente o pacote local e o comando `duo`. Mantenha as proteções de scripts do npm ativadas ([npm link](https://github.com/npm/cli/blob/latest/docs/lib/content/commands/npm-link.md), [aprovação de scripts do npm](https://github.com/npm/cli/blob/latest/docs/lib/content/commands/npm-approve-scripts.md)). Para rodar os testes offline (nenhum modelo é invocado): `npm test`.
+
+Compilar do código usa o compilador nativo do TypeScript 7, uma dependência opcional (daí o `--include=optional`): exige macOS 13+ no Mac e Node de 64 bits (x64 ou ARM64) no Windows. Em sistemas mais antigos, use a opção 2.
 
 **Opção 2 — pacote pronto da release (sem compilar):**
 
@@ -982,7 +986,7 @@ Cada tarefa delegada ao Codex registra, a partir do rollout da própria sessão 
 
 ## Contribuindo
 
-Issues e pull requests são bem-vindos. Antes de enviar: `npm ci && npm test` (tudo offline). A bateria real (`tests/e2e/real-e2e.mjs`) e o teste de qualidade (`tests/e2e/quality-test.mjs`) consomem cota das suas assinaturas e só rodam com `--confirm-quota`.
+Issues e pull requests são bem-vindos. Antes de enviar: `npm ci --include=optional && npm test` (tudo offline). A bateria real (`tests/e2e/real-e2e.mjs`) e o teste de qualidade (`tests/e2e/quality-test.mjs`) consomem cota das suas assinaturas e só rodam com `--confirm-quota`.
 
 ## Licença
 

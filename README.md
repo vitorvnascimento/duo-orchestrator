@@ -104,13 +104,13 @@ The VS Code extensions do not put the CLIs on your PATH, so install the CLIs eve
 ```bash
 git clone https://github.com/vitorvnascimento/duo-orchestrator.git duo-orchestrator
 cd duo-orchestrator
-npm ci
+npm ci --include=optional
 npm run build
 npm link
 duo --version
 ```
 
-To update, run `git pull`, `npm ci`, `npm run build` and `npm link` again in that folder.
+To update, run `git pull`, `npm ci --include=optional`, `npm run build` and `npm link` again in that folder. Building from source uses TypeScript 7's native compiler: it needs macOS 13+ on a Mac and 64-bit Node (x64 or ARM64) on Windows; on older systems use option 2.
 
 **Option 2: release package** (no build step)
 

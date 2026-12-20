@@ -104,13 +104,13 @@ As extensões do VS Code não colocam as CLIs no PATH, então instale as CLIs me
 ```bash
 git clone https://github.com/vitorvnascimento/duo-orchestrator.git duo-orchestrator
 cd duo-orchestrator
-npm ci
+npm ci --include=optional
 npm run build
 npm link
 duo --version
 ```
 
-Para atualizar, rode de novo `git pull`, `npm ci`, `npm run build` e `npm link` nessa pasta.
+Para atualizar, rode de novo `git pull`, `npm ci --include=optional`, `npm run build` e `npm link` nessa pasta. Compilar do código usa o compilador nativo do TypeScript 7: exige macOS 13+ no Mac e Node de 64 bits (x64 ou ARM64) no Windows; em sistemas mais antigos, use a opção 2.
 
 **Opção 2: pacote da release** (sem compilar)
 
