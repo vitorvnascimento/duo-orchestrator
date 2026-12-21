@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,4 +31,26 @@ it("codex-ativos descarta job e vaga cujo pid vivo é de um processo mais novo q
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual((JSON.parse(r.stdout) as { id: string }[]).map((a) => a.id).sort(), ["review-vivo", "task-filho-vivo", "task-viva"]);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// Sem orçamento de ps (mais de 32 pids), o registro sem conferir vai para o fim: nunca tira um ativo conferido da faixa.
+it("codex-ativos põe registros sem conferir depois dos conferidos quando o orçamento de ps acaba", { skip: process.platform === "win32" }, (t) => {
+  const probe = spawnSync("/bin/ps", ["-p", String(process.pid), "-o", "lstart="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC0" } });
+  if (probe.error || probe.status !== 0) { t.skip(`ps indisponível: ${(probe.error as NodeJS.ErrnoException | undefined)?.code ?? probe.status}`); return; }
+  const root = mkdtempSync(join(tmpdir(), "duo-ativos-"));
+  const filhos = Array.from({ length: 40 }, () => spawn(process.execPath, ["-e", "setTimeout(()=>{},60000)"], { stdio: "ignore" }));
+  try {
+    const antigo = "2020-01-01T00:00:00.000Z";
+    // Pids vivos mais novos que o registro: conferidos, são zumbis; os que passam do orçamento ficam sem conferir.
+    const agora = new Date().toISOString();
+    const jobs = [{ id: "review-vivo", status: "running", pid: process.pid, startedAt: agora, updatedAt: agora },
+      ...filhos.map((c, i) => ({ id: `zumbi-${i}`, status: "running", pid: c.pid, startedAt: antigo, updatedAt: antigo }))];
+    mkdirSync(join(root, "data/state/repo-0123456789abcdef"), { recursive: true });
+    writeFileSync(join(root, "data/state/repo-0123456789abcdef/state.json"), JSON.stringify({ jobs }));
+    const r = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: join(root, "data") } });
+    assert.equal(r.status, 0, r.stderr);
+    const lista = JSON.parse(r.stdout) as { id: string; semConferir: boolean }[];
+    assert.equal(lista[0]?.id, "review-vivo");
+    assert.ok(lista.slice(1).every((a) => a.semConferir), JSON.stringify(lista.slice(0, 3)));
+  } finally { for (const c of filhos) c.kill(); rmSync(root, { recursive: true, force: true }); }
 });

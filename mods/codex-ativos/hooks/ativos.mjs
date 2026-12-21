@@ -13,10 +13,11 @@ import path from 'node:path';
 // registro continua contando (mostra a mais, nunca esconde um ativo).
 const starts = new Map();
 let psBudget = 32;
+let semConferir = false; // o registro atual ficou sem consulta por falta de orçamento
 const startOf = (pid) => {
   if (process.platform === 'win32') return null;
   if (starts.has(pid)) return starts.get(pid);
-  if (psBudget-- <= 0) return null;
+  if (psBudget-- <= 0) { semConferir = true; return null; }
   const r = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 1000, env: { LC_ALL: 'C', TZ: 'UTC0' } });
   const t = r.status === 0 ? Date.parse(`${r.stdout.trim()} UTC`) : NaN;
   starts.set(pid, Number.isFinite(t) ? t : null);
@@ -83,12 +84,13 @@ try { dirs = fs.readdirSync(root); } catch {}
 for (const d of dirs) {
   const jobs = readJson(path.join(root, d, 'state.json'))?.jobs;
   for (const j of Array.isArray(jobs) ? jobs.slice(0, 200) : []) {
+    semConferir = false;
     if (!j || (j.status !== 'queued' && j.status !== 'running') || !alive(j.pid, j.updatedAt || j.startedAt || j.createdAt)) continue;
     ativos.push({
       id: clean(j.id), kind: clean(j.kindLabel) || clean(j.kind) || 'Codex',
       repo: clean(path.basename(typeof j.workspaceRoot === 'string' && j.workspaceRoot ? j.workspaceRoot : d.replace(/-[0-9a-f]{16}$/, ''))),
       startedAt: Date.parse(j.startedAt || j.createdAt) || Date.now(),
-      phase: j.status === 'queued' ? 'na fila' : clean(j.phase), source: 'codex',
+      phase: j.status === 'queued' ? 'na fila' : clean(j.phase), source: 'codex', semConferir,
     });
   }
 }
@@ -106,13 +108,16 @@ if (cwd) {
     const p = path.join(locks, f);
     const s = readJson(p, 16 * 1024); // vaga = poucos campos e dois caminhos
     // Metadados primeiro: vaga inválida não gasta consulta de processo.
+    semConferir = false;
     if (!s || !Number.isInteger(s.pid) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId) || !(alive(s.pid, s.startedAt) || childAlive(s.childPid, mtimeOf(p)))) continue;
     ativos.push({
       id: s.taskId, kind: `duo ${s.kind}`, repo: clean(path.basename(cwd)),
-      startedAt: Date.parse(s.startedAt) || Date.now(), phase: s.isolation, source: 'duo',
+      startedAt: Date.parse(s.startedAt) || Date.now(), phase: s.isolation, source: 'duo', semConferir,
     });
   }
 }
 
-ativos.sort((a, b) => a.startedAt - b.startedAt);
+// Conferidos primeiro (mais antigo no topo): a faixa mostra só as primeiras linhas, e registro sem conferir não pode
+// empurrar um ativo para fora. Entre os sem conferir, o mais novo primeiro: registro antigo é o que mais provavelmente morreu.
+ativos.sort((a, b) => a.semConferir - b.semConferir || (a.semConferir ? b.startedAt - a.startedAt : a.startedAt - b.startedAt));
 process.stdout.write(JSON.stringify(ativos));
