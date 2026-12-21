@@ -295,7 +295,8 @@ export function resolveGeminiTargets(
     // base e verificação do patch usem o mesmo nome que o git registra.
     if (realRel !== rel) return { ok: false, reason: `alvo com grafia diferente da do disco: use "${realRel}" em vez de "${rel}"` };
     const missingAncestors: string[] = [];
-    for (let d = dirname(join(root, rel)); d !== root && !existsSync(d); d = dirname(d)) missingAncestors.unshift(d);
+    // Pasta-alvo nova também é criada antes do agy (o gate e o perfil do SO a tratam como pasta).
+    for (let d = w.isDir ? join(root, rel) : dirname(join(root, rel)); d !== root && !existsSync(d); d = dirname(d)) missingAncestors.unshift(d);
     // Link quebrado como ancestral "inexistente": existsSync diz que não existe, lstat mostra o link.
     for (const d of missingAncestors) {
       let link = false;

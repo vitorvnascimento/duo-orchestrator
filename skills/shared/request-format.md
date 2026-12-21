@@ -40,7 +40,7 @@ Cérebro desta sessão: **{{BRAIN}}**. Executor: **{{EXECUTOR}}**.
 | `reason` | sim | `user_requested` (o usuário nomeou este executor/modelo para esta parte), `clear_benefit` (o `duo recommend` ou um benefício concreto indicou este executor), `blocked_or_failure` (você tentou e falhou), `second_opinion`, `cross_review`. A política do projeto limita quais são aceitos. |
 | `rationale` | sim | Justificativa breve e útil. Não inclua raciocínio interno. Se a escolha contrariar o `duo recommend`, diga por quê. |
 | `risk` | não | `low`, `medium` (padrão) ou `high`. Entra na evidência do roteador e orienta revisão cruzada. |
-| `scope.allowedPaths` | sim | Arquivos ou diretórios relativos ao projeto. Sem `..`, sem caminhos absolutos, sem symlinks, sem `.env`/credenciais/`.git`/`.duo`. `"."` só em tarefas de leitura. |
+| `scope.allowedPaths` | sim | Arquivos ou diretórios relativos ao projeto. Sem `..`, sem caminhos absolutos, sem symlinks, sem `.env`/credenciais/`.git`/`.duo`. `"."` só em tarefas de leitura. Pasta que ainda não existe leva barra no fim (`"neon/"`): sem a barra o Gemini e o Claude a tratam como arquivo e recusam o que for criado dentro dela. |
 | `acceptance.criteria` | sim | Critérios verificáveis. |
 | `acceptance.commands` | não | Executados pela ponte, sem shell, somente se o prefixo estiver em `acceptance.allowedCommands` do `.duo/config.json`. |
 | `runId` | não | Reutilize o `runId` devolvido pela primeira delegação para somar ao mesmo run (o limite de invocações é por run). |

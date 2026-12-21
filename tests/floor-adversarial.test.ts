@@ -1,4 +1,6 @@
 import { strict as assert } from "node:assert";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { catalogPath } from "../src/adapters/catalog.js";
 import { loadConfig } from "../src/config.js";
@@ -52,7 +54,11 @@ it("rodada 2 achado 3: sensibilidade após 2000 arquivos e em caminhos ignorados
 
 it("rodada 2 achado 3: inspeção incompleta exige deep e explica a incerteza", () => {
   s = makeSandbox();
-  const entries = [{ rel: "missing", isDir: true }];
+  // Pasta que existe mas não pode ser listada (some no meio da varredura): só a pasta-alvo nova ainda inexistente
+  // dispensa a inspeção.
+  const entries = [{ rel: "sumiu/dentro", isDir: true }];
+  mkdirSync(join(s.root, "sumiu"));
+  writeFileSync(join(s.root, "sumiu", "dentro"), "arquivo onde se esperava pasta\n");
   const a = assessComplexity({ kind: "implement", risk: "low" }, entries, deriveTags(s.root, entries, true));
   assert.equal(a.floor, "deep"); assert.match(a.signals.join(" "), /incompleta/);
 });

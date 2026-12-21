@@ -92,6 +92,7 @@ export function validateScope(projectRoot: string, allowed: string[], deny: stri
     return { ok: false, errors: [`projeto inexistente: ${projectRoot}`] };
   }
   const seen = new Set<string>();
+  const newKind = new Map<string, boolean>();
   for (const raw of allowed) {
     const rel = normalizeRel(raw);
     if (rel === null) {
@@ -112,8 +113,6 @@ export function validateScope(projectRoot: string, allowed: string[], deny: stri
       errors.push(link);
       continue;
     }
-    if (seen.has(rel)) continue;
-    seen.add(rel);
     const abs = rel === "." ? projectReal : join(projectReal, ...rel.split("/"));
     let isDir = false;
     let exists = false;
@@ -122,15 +121,25 @@ export function validateScope(projectRoot: string, allowed: string[], deny: stri
       exists = true;
       isDir = st.isDirectory();
     } catch {
-      /* arquivo novo */
+      // Caminho novo: barra no fim ("neon/") marca pasta, senão é arquivo.
+      isDir = /[\\/]$/.test(raw);
+      const before = newKind.get(rel);
+      if (before !== undefined && before !== isDir) {
+        errors.push(`caminho novo declarado como arquivo e como pasta: ${rel} (use só "${rel}/" para pasta)`);
+        continue;
+      }
+      newKind.set(rel, isDir);
     }
+    if (seen.has(rel)) continue;
+    seen.add(rel);
     entries.push({ rel, abs, isDir, exists });
   }
   return errors.length ? { ok: false, errors } : { ok: true, entries };
 }
 
 export function inScope(rel: string, entries: ScopeEntry[]): boolean {
-  return entries.some((e) => e.rel === "." || rel === e.rel || rel.startsWith(`${e.rel}/`));
+  // Alvo declarado como pasta não aceita um arquivo comum com o próprio nome.
+  return entries.some((e) => e.rel === "." || (rel === e.rel && !e.isDir) || rel.startsWith(`${e.rel}/`));
 }
 
 /** Converte caminho absoluto em relativo POSIX ao projeto. */

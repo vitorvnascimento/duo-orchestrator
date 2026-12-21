@@ -69,7 +69,7 @@ export type Decision = {
 export type Recommendation = { selection?: Selection; query: RouteQuery; decision: Decision; explore: string | null; candidates: CandidateEval[]; notes: string[] };
 
 /** Extensões do escopo (até 5 mais frequentes), usadas para comparar tarefas parecidas. */
-export function deriveTags(projectRoot: string, entries: Pick<ScopeEntry, "rel" | "isDir">[], includeSensitive = false): string[] {
+export function deriveTags(projectRoot: string, entries: (Pick<ScopeEntry, "rel" | "isDir"> & { exists?: boolean })[], includeSensitive = false): string[] {
   const counts = new Map<string, number>();
   const sensitive = new Set<string>();
   const add = (p: string) => {
@@ -90,7 +90,10 @@ export function deriveTags(projectRoot: string, entries: Pick<ScopeEntry, "rel" 
               if (child.isDirectory()) pending.push(path);
               else if (!child.isFile()) sensitive.add("security: inspeção incompleta do escopo");
             }
-          } catch { sensitive.add("security: inspeção incompleta do escopo"); }
+          } catch (error) {
+            // Pasta-alvo validada como nova (ainda não criada): nada a inspecionar. Pasta que existia e sumiu segue exigindo deep.
+            if (!(e.exists === false && dir === e.rel && (error as NodeJS.ErrnoException).code === "ENOENT")) sensitive.add("security: inspeção incompleta do escopo");
+          }
         }
       }
     }

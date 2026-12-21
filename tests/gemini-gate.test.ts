@@ -617,3 +617,57 @@ describe("gate: tarefas de imagem", () => {
     assert.deepEqual(log.map((l) => l.decision), ["allow", "allow", "allow"]);
   });
 });
+
+import { inScope, validateScope } from "../src/permissions/scope.js";
+
+describe("new folder in scope (trailing slash)", () => {
+  it("a missing folder written as `neon/` is a folder target: the gate allows files under it and the folder is prepared", () => {
+    const wt = tmp("duo-gate-wt-");
+    const s = validateScope(wt, ["neon/", "novo.txt"], DENY, { allowWholeProject: false });
+    assert.ok(s.ok);
+    const entries = s.ok ? s.entries : [];
+    assert.deepEqual(entries.map((e) => [e.rel, e.isDir, e.exists]), [["neon", true, false], ["novo.txt", false, false]]);
+    const t = resolveGeminiTargets(wt, entries.map((e) => ({ rel: e.rel, isDir: e.isDir })), []);
+    assert.ok(t.ok);
+    assert.deepEqual(t.ok ? t.targets[0]!.missingAncestors : [], [join(wt, "neon")], "a pasta nova é criada antes do agy");
+    const a: GateAllowlist = { worktreeRoot: wt, write: entries.map((e) => ({ rel: e.rel, isDir: e.isDir })), deny: DENY, readOnly: false };
+    assert.equal(decideToolCall(call("write_file", { Path: join(wt, "neon", "verificar.py"), Content: "x" }), a).decision, "allow");
+    assert.equal(decideToolCall(call("write_file", { Path: join(wt, "outro.py"), Content: "x" }), a).decision, "deny");
+  });
+});
+
+import { deriveTags } from "../src/orchestration/router.js";
+
+describe("new folder in scope: routing and conflicts", () => {
+  it("a missing target folder does not count as an incomplete inspection", () => {
+    const wt = tmp("duo-gate-wt-");
+    const s = validateScope(wt, ["neon/"], DENY, { allowWholeProject: false });
+    assert.ok(s.ok);
+    assert.ok(!deriveTags(wt, s.ok ? s.entries : [], true).some((t) => /inspeção incompleta/.test(t)));
+  });
+  it("the same new path declared as file and as folder is refused in either order", () => {
+    const wt = tmp("duo-gate-wt-");
+    for (const order of [["neon", "neon/"], ["neon/", "neon"]]) {
+      const s = validateScope(wt, order, DENY, { allowWholeProject: false });
+      assert.equal(s.ok, false, order.join(","));
+      assert.match(s.ok ? "" : s.errors.join(";"), /arquivo e como pasta/);
+    }
+    assert.ok(validateScope(wt, ["neon/", "neon\\"], DENY, { allowWholeProject: false }).ok, "duas formas de pasta não conflitam");
+  });
+});
+
+describe("new path in scope: file versus folder", () => {
+  it("a folder that existed at validation and vanished still counts as an incomplete inspection", () => {
+    const wt = tmp("duo-gate-wt-");
+    assert.ok(deriveTags(wt, [{ rel: "sumiu", isDir: true, exists: true }], true).some((t) => /inspeção incompleta/.test(t)));
+  });
+  it("a folder target accepts files below it but not a regular file with its own name", () => {
+    const wt = tmp("duo-gate-wt-");
+    const s = validateScope(wt, ["novo.txt", "neon/"], DENY, { allowWholeProject: false });
+    assert.ok(s.ok);
+    const entries = s.ok ? s.entries : [];
+    assert.equal(inScope("novo.txt", entries), true);
+    assert.equal(inScope("neon/verificar.py", entries), true);
+    assert.equal(inScope("neon", entries), false);
+  });
+});
