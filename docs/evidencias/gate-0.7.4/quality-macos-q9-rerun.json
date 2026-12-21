@@ -1,0 +1,21 @@
+{
+  "total": 3,
+  "max": 3,
+  "results": [
+    {
+      "id": "Q9",
+      "points": 3,
+      "title": "Suíte offline completa",
+      "checks": [
+        {
+          "name": "npm test: todos passam, nenhuma falha",
+          "ok": true,
+          "evidence": "1544/1545 (falhas: 0, todo: 1, todo falhando: 0, pulados: 0, cancelados: 0)"
+        }
+      ],
+      "ok": true,
+      "score": 3,
+      "seconds": 741
+    }
+  ]
+}

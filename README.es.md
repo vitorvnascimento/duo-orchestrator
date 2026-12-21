@@ -16,7 +16,7 @@ Claude Code, Codex y Gemini trabajan en la misma tarea, y cada parte va al model
 
 | Última versión | Licencia | Funciona en | Dependencias en ejecución |
 | --- | --- | --- | --- |
-| [v0.7.3](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.3) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
+| [v0.7.4](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.4) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
 
 ## Qué hace
 
@@ -115,7 +115,7 @@ Para actualizar, vuelve a ejecutar `git pull`, `npm ci --include=optional`, `npm
 **Opción 2: paquete de la release** (sin compilar)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.3/duo-orchestrator-0.7.3.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ Los pasos van en orden, dentro de un proyecto que sea un repositorio Git.
 
 ## Probado
 
-La v0.7.3 se probó en macOS y Windows el 19/12/2026 con Claude Code 2.1.353, Codex CLI 0.179.0 y `agy` 1.6.1.
+La v0.7.4 se probó en macOS y Windows el 20/12/2026 con Claude Code 2.1.353, Codex CLI 0.179.0 y `agy` 1.6.1.
 
-- macOS: 1538 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta (un escenario repetido después de que la revisión de aprobaciones de Codex 0.179 rechazara una solicitud guardada fuera del repositorio; la skill de Codex ahora mantiene las solicitudes en `.duo/requests/`), 23 de 23 comprobaciones de Gemini en `agy` 1.6.1 contando repeticiones del mismo día y una nota de calidad de 100/100.
-- Windows: 1483 pruebas sin conexión con 0 fallos (186 omitidas), la corrección del sandbox confirmada con delegaciones reales (un `duo delegate` aprobado se ejecutó fuera del sandbox de Codex sin borrar la variable; dentro del sandbox sigue rechazado) y 35 de 35 comprobaciones de Gemini en `agy` 1.6.1 con 0 fallos.
+- macOS: 1545 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini en `agy` 1.6.1 contando una repetición del mismo día, una nota de calidad de 100/100 y el error reportado repetido de verdad: Gemini creando archivos en una carpeta nueva declarada como `neon/`.
+- Windows: 1490 pruebas sin conexión con 0 fallos (186 omitidas), 35 de 35 comprobaciones de Gemini en `agy` 1.6.1, y la misma delegación con carpeta nueva terminó y se aplicó.
 
 La evidencia está en [docs/evidencias/](docs/evidencias/) y el historial en [CHANGELOG.md](CHANGELOG.md).
 

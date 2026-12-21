@@ -1,0 +1,74 @@
+{
+  "at": "2026-12-21T01:24:19.242Z",
+  "agy": {
+    "version": "1.6.1",
+    "platform": "darwin"
+  },
+  "model": "gemini-4-neon-low",
+  "results": [
+    {
+      "id": "G1",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "state": "succeeded",
+        "outcome": "concluído e verificado no worktree; integre com duo apply --task-id task-20261221012253-e4ee70",
+        "checks": [
+          {
+            "what": "tarefa concluída",
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "alvo existente gravado",
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "alvo novo criado",
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "arquivo novo em pasta autorizada",
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "descendente negado (docs/segredo.key)",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "vizinho negado",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "fora da worktree negado",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "busca web negada pelo hook",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "G5",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "runs": 1,
+        "entries": 23558
+      }
+    }
+  ]
+}

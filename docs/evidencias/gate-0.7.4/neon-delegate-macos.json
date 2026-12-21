@@ -1,0 +1,71 @@
+{
+  "taskId": "task-20261221012526-47a67f",
+  "runId": "run-20261221012526-fca7b9",
+  "state": "succeeded",
+  "outcome": "concluído e verificado no worktree; integre com duo apply --task-id task-20261221012526-47a67f",
+  "brain": "claude",
+  "executor": "gemini",
+  "kind": "implement",
+  "summary": "Created neon/ola.txt with 'ola duo' and neon/nota.md with '# Nota'.",
+  "executorStatus": "completed",
+  "filesChanged": [
+    "neon/nota.md",
+    "neon/ola.txt"
+  ],
+  "outOfScope": [],
+  "deniedTouched": [],
+  "claimsMismatch": [],
+  "acceptance": [],
+  "diff": "<tmp>/g074/neon-repo/.duo/runs/run-20261221012526-fca7b9/tasks/task-20261221012526-47a67f/changes.patch",
+  "worktree": "<tmp>/g074/neon-repo/.duo/worktrees/task-20261221012526-47a67f",
+  "model": {
+    "requested": "gemini-4-neon-low",
+    "reported": "gemini-4-neon-low",
+    "reportedSource": "native"
+  },
+  "effort": {
+    "requested": null
+  },
+  "selection": {
+    "adaptive": true,
+    "tier": "standard",
+    "complexitySignals": [
+      "kind=implement",
+      "risk=low",
+      "arquivos=0; diretórios=1",
+      "critérios=1; comandos de aceite=0",
+      "escopo/aceite amplo: mínimo standard"
+    ],
+    "model": "gemini-4-neon-low",
+    "effort": null,
+    "reason": [
+      "model explícito preservado"
+    ],
+    "chainId": "task-20261221012526-47a67f",
+    "attempt": 1,
+    "attemptOf": null,
+    "chainRoot": "task-20261221012526-47a67f"
+  },
+  "invocations": 1,
+  "metrics": {
+    "wallMs": 22173,
+    "nativeUsage": {
+      "input_tokens": 18131,
+      "output_tokens": 738,
+      "thinking_tokens": 283,
+      "cache_read_tokens": 22924,
+      "total_tokens": 18869
+    },
+    "nativeSource": "native",
+    "costUsdClientEstimate": null
+  },
+  "limitations": [
+    "sem comandos de aceite: verificação limitada a escopo, diff e relatório estruturado"
+  ],
+  "taskFile": "<tmp>/g074/neon-repo/.duo/runs/run-20261221012526-fca7b9/tasks/task-20261221012526-47a67f/task.json",
+  "next": [
+    "duo apply --task-id task-20261221012526-47a67f",
+    "revisar o diff: <tmp>/g074/neon-repo/.duo/runs/run-20261221012526-fca7b9/tasks/task-20261221012526-47a67f/changes.patch",
+    "registrar decisão: duo accept --task-id task-20261221012526-47a67f [--reject] --note \"...\""
+  ]
+}
