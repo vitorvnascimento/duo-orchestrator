@@ -50,6 +50,8 @@ it("codex-ativos põe registros sem conferir depois dos conferidos quando o orç
     const r = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: join(root, "data") } });
     assert.equal(r.status, 0, r.stderr);
     const lista = JSON.parse(r.stdout) as { id: string; semConferir: boolean }[];
+    // 32 consultas: o vivo e 31 zumbis conferidos (descartados); os 9 zumbis restantes ficam sem conferir.
+    assert.equal(lista.length, 10, JSON.stringify(lista.map((a) => a.id)));
     assert.equal(lista[0]?.id, "review-vivo");
     assert.ok(lista.slice(1).every((a) => a.semConferir), JSON.stringify(lista.slice(0, 3)));
   } finally { for (const c of filhos) c.kill(); rmSync(root, { recursive: true, force: true }); }
