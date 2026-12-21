@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -24,6 +24,9 @@ it("codex-ativos descarta job e vaga cujo pid vivo é de um processo mais novo q
     writeFileSync(join(root, "proj/.duo/locks/slot-2.json"), slot("task-zumbi", antigo));
     // Ponte com pid reaproveitado, mas o executor registrado segue vivo: a vaga continua ativa.
     writeFileSync(join(root, "proj/.duo/locks/slot-3.json"), JSON.stringify({ ...JSON.parse(slot("task-filho-vivo", antigo)), childPid: process.pid }));
+    // Executor com pid reaproveitado: a vaga foi gravada (mtime) antes de o processo dono do pid começar.
+    writeFileSync(join(root, "proj/.duo/locks/slot-4.json"), JSON.stringify({ ...JSON.parse(slot("task-filho-zumbi", antigo)), childPid: process.pid }));
+    utimesSync(join(root, "proj/.duo/locks/slot-4.json"), new Date(antigo), new Date(antigo));
     const r = spawnSync(process.execPath, [SCRIPT, join(root, "proj")], { encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: join(root, "data") } });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual((JSON.parse(r.stdout) as { id: string }[]).map((a) => a.id).sort(), ["review-vivo", "task-filho-vivo", "task-viva"]);

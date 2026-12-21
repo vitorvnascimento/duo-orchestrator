@@ -29,13 +29,19 @@ const alive = (pid, at) => {
   return inicio === null || inicio <= gravado;
 };
 // Executor registrado da vaga: a ponte pode morrer (e ter o pid reaproveitado) com ele ainda rodando, como em
-// slotActive do duo. Líder morto com o grupo vivo (POSIX) ainda trabalha.
-const childAlive = (pid) => {
+// slotActive do duo. O duo grava childPid depois de criar o executor, então o mtime da vaga é um limite de cima
+// para o início dele: processo mais novo que isso é outro com o pid reaproveitado. Líder morto com o grupo vivo
+// (POSIX) ainda trabalha.
+const childAlive = (pid, gravadoEm) => {
   if (!Number.isInteger(pid) || pid <= 1) return false;
-  for (const p of process.platform === 'win32' ? [pid] : [pid, -pid]) {
-    try { process.kill(p, 0); return true; } catch (e) { if (e.code === 'EPERM') return true; }
+  try { process.kill(pid, 0); } catch (e) {
+    if (e.code !== 'EPERM') {
+      if (process.platform === 'win32') return false;
+      try { process.kill(-pid, 0); return true; } catch (g) { return g.code === 'EPERM'; }
+    }
   }
-  return false;
+  const inicio = Number.isFinite(gravadoEm) ? startOf(pid) : null;
+  return inicio === null || inicio <= gravadoEm;
 };
 // Campos vêm de arquivos que um repositório qualquer pode escrever: só texto, sem caracteres de controle
 // (escape de terminal), separadores de linha nem controles bidi, com tamanho limitado.
@@ -64,6 +70,7 @@ const readJson = (p) => {
   } catch { return null; }
   finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
 };
+const mtimeOf = (p) => { try { return fs.lstatSync(p).mtimeMs; } catch { return NaN; } };
 const ativos = [];
 
 const root = path.join(process.env.CLAUDE_PLUGIN_DATA || path.join(os.homedir(), '.claude', 'plugins', 'data', 'codex-openai-codex'), 'state');
@@ -90,11 +97,12 @@ const cwd = process.argv[2];
 if (cwd) {
   const locks = path.join(cwd, '.duo', 'locks');
   let files = [];
-  try { files = fs.readdirSync(locks).filter((f) => /^slot-\d{1,4}\.json$/.test(f)).slice(0, 64); } catch {} // o duo usa poucas vagas; o resto não vira consulta de processo
+  try { files = fs.readdirSync(locks).filter((f) => /^slot-\d{1,4}\.json$/.test(f)); } catch {} // até 10.000 pelo padrão do nome
   for (const f of files) {
-    const s = readJson(path.join(locks, f));
+    const p = path.join(locks, f);
+    const s = readJson(p);
     // Metadados primeiro: vaga inválida não gasta consulta de processo.
-    if (!s || !Number.isInteger(s.pid) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId) || !(alive(s.pid, s.startedAt) || childAlive(s.childPid))) continue;
+    if (!s || !Number.isInteger(s.pid) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId) || !(alive(s.pid, s.startedAt) || childAlive(s.childPid, mtimeOf(p)))) continue;
     ativos.push({
       id: s.taskId, kind: `duo ${s.kind}`, repo: clean(path.basename(cwd)),
       startedAt: Date.parse(s.startedAt) || Date.now(), phase: s.isolation, source: 'duo',
