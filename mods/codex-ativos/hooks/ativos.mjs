@@ -1,14 +1,28 @@
 #!/usr/bin/env node
 // Lista os subagentes ativos agora, em JSON: jobs queued/running do plugin openai-codex (todos os
-// repositórios; job com pid morto não conta) e vagas do duo no projeto da sessão (.duo/locks/slot-*.json).
+// repositórios; job com pid morto ou reaproveitado não conta) e vagas do duo no projeto da sessão (.duo/locks/slot-*.json).
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const alive = (pid) => {
+// Início do processo dono do pid (ps, precisão de 1 s, arredonda para baixo); null quando não dá para saber.
+// shortcut: sem ps no Windows, lá pid reaproveitado ainda conta como vivo; trocar por consulta nativa se aparecer.
+const startOf = (pid) => {
+  if (process.platform === 'win32') return null;
+  const r = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 1000, env: { LC_ALL: 'C', TZ: 'UTC0' } });
+  const t = r.status === 0 ? Date.parse(`${r.stdout.trim()} UTC`) : NaN;
+  return Number.isFinite(t) ? t : null;
+};
+// `at` = hora em que o pid foi gravado. Quem gravou já existia nessa hora: um processo que começou depois
+// é outro, com o pid reaproveitado (reboot, volta do contador), e o registro é de um job que morreu sem fechar.
+const alive = (pid, at) => {
   if (pid == null) return true; // job ainda sem processo registrado
   if (!Number.isInteger(pid) || pid <= 1) return false; // 1 = launchd/init: nunca é um executor
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+  try { process.kill(pid, 0); } catch (e) { if (e.code !== 'EPERM') return false; }
+  const gravado = Date.parse(at);
+  const inicio = Number.isFinite(gravado) ? startOf(pid) : null;
+  return inicio === null || inicio <= gravado;
 };
 // Campos vêm de arquivos que um repositório qualquer pode escrever: só texto, sem caracteres de controle
 // (escape de terminal), separadores de linha nem controles bidi, com tamanho limitado.
@@ -45,7 +59,7 @@ try { dirs = fs.readdirSync(root); } catch {}
 for (const d of dirs) {
   const jobs = readJson(path.join(root, d, 'state.json'))?.jobs;
   for (const j of Array.isArray(jobs) ? jobs.slice(0, 200) : []) {
-    if (!j || (j.status !== 'queued' && j.status !== 'running') || !alive(j.pid)) continue;
+    if (!j || (j.status !== 'queued' && j.status !== 'running') || !alive(j.pid, j.updatedAt || j.startedAt || j.createdAt)) continue;
     ativos.push({
       id: clean(j.id), kind: clean(j.kindLabel) || clean(j.kind) || 'Codex',
       repo: clean(path.basename(typeof j.workspaceRoot === 'string' && j.workspaceRoot ? j.workspaceRoot : d.replace(/-[0-9a-f]{16}$/, ''))),
@@ -66,7 +80,7 @@ if (cwd) {
   try { files = fs.readdirSync(locks).filter((f) => /^slot-\d{1,4}\.json$/.test(f)); } catch {} // até 10.000 pelo padrão do nome
   for (const f of files) {
     const s = readJson(path.join(locks, f));
-    if (!s || !Number.isInteger(s.pid) || !alive(s.pid) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId)) continue;
+    if (!s || !Number.isInteger(s.pid) || !alive(s.pid, s.startedAt) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId)) continue;
     ativos.push({
       id: s.taskId, kind: `duo ${s.kind}`, repo: clean(path.basename(cwd)),
       startedAt: Date.parse(s.startedAt) || Date.now(), phase: s.isolation, source: 'duo',
