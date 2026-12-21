@@ -9,10 +9,14 @@ import path from 'node:path';
 // Início do processo dono do pid (ps, precisão de 1 s, arredonda para baixo); null quando não dá para saber.
 // shortcut: sem ps no Windows, lá pid reaproveitado ainda conta como vivo; trocar por consulta nativa se aparecer.
 // Um ps por pid em cada atualização (o mesmo pid em vários registros não repete a consulta).
+// No máximo 32 ps por atualização (cada um pode levar até 1 s); passado isso, null = não dá para saber, e o
+// registro continua contando (mostra a mais, nunca esconde um ativo).
 const starts = new Map();
+let psBudget = 32;
 const startOf = (pid) => {
   if (process.platform === 'win32') return null;
   if (starts.has(pid)) return starts.get(pid);
+  if (psBudget-- <= 0) return null;
   const r = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 1000, env: { LC_ALL: 'C', TZ: 'UTC0' } });
   const t = r.status === 0 ? Date.parse(`${r.stdout.trim()} UTC`) : NaN;
   starts.set(pid, Number.isFinite(t) ? t : null);
@@ -55,17 +59,17 @@ const clean = (v, max = 80) => {
 };
 // Só arquivo regular e pequeno (nunca FIFO, /dev/zero por link etc.).
 const MAX_BYTES = 256 * 1024;
-const readJson = (p) => {
+const readJson = (p, max = MAX_BYTES) => {
   let fd;
   try {
     // Abre uma vez, sem seguir link e sem bloquear (FIFO), e confere o próprio descritor.
     fd = fs.openSync(p, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
     const st = fs.fstatSync(fd);
-    if (!st.isFile() || st.size > MAX_BYTES) return null;
-    const buf = Buffer.alloc(MAX_BYTES + 1);
+    if (!st.isFile() || st.size > max) return null;
+    const buf = Buffer.alloc(max + 1);
     let n = 0, r;
-    while (n <= MAX_BYTES && (r = fs.readSync(fd, buf, n, buf.length - n, null)) > 0) n += r;
-    if (n > MAX_BYTES) return null; // cresceu depois do fstat
+    while (n <= max && (r = fs.readSync(fd, buf, n, buf.length - n, null)) > 0) n += r;
+    if (n > max) return null; // cresceu depois do fstat
     return JSON.parse(buf.toString('utf8', 0, n));
   } catch { return null; }
   finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
@@ -97,10 +101,10 @@ const cwd = process.argv[2];
 if (cwd) {
   const locks = path.join(cwd, '.duo', 'locks');
   let files = [];
-  try { files = fs.readdirSync(locks).filter((f) => /^slot-\d{1,4}\.json$/.test(f)); } catch {} // até 10.000 pelo padrão do nome
+  try { files = fs.readdirSync(locks).filter((f) => /^slot-(0|[1-9]\d{0,3})\.json$/.test(f)); } catch {} // até 10.000 nomes canônicos; arquivo de vaga é pequeno
   for (const f of files) {
     const p = path.join(locks, f);
-    const s = readJson(p);
+    const s = readJson(p, 16 * 1024); // vaga = poucos campos e dois caminhos
     // Metadados primeiro: vaga inválida não gasta consulta de processo.
     if (!s || !Number.isInteger(s.pid) || !KINDS.has(s.kind) || !ISOLATIONS.has(s.isolation) || typeof s.taskId !== 'string' || !TASK_ID.test(s.taskId) || !(alive(s.pid, s.startedAt) || childAlive(s.childPid, mtimeOf(p)))) continue;
     ativos.push({
