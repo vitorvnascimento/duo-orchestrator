@@ -618,7 +618,7 @@ describe("gate: tarefas de imagem", () => {
   });
 });
 
-import { inScope, validateScope } from "../src/permissions/scope.js";
+import { inScope, mayWrite, validateScope } from "../src/permissions/scope.js";
 
 describe("new folder in scope (trailing slash)", () => {
   it("a missing folder written as `neon/` is a folder target: the gate allows files under it and the folder is prepared", () => {
@@ -661,13 +661,35 @@ describe("new path in scope: file versus folder", () => {
     const wt = tmp("duo-gate-wt-");
     assert.ok(deriveTags(wt, [{ rel: "sumiu", isDir: true, exists: true }], true).some((t) => /inspeção incompleta/.test(t)));
   });
-  it("a folder target accepts files below it but not a regular file with its own name", () => {
+  it("a path declared as a folder that exists as a regular file is refused (e.g. on resume)", () => {
     const wt = tmp("duo-gate-wt-");
-    const s = validateScope(wt, ["novo.txt", "neon/"], DENY, { allowWholeProject: false });
+    writeFileSync(join(wt, "neon"), "arquivo\n");
+    const s = validateScope(wt, ["neon/"], DENY, { allowWholeProject: false });
+    assert.equal(s.ok, false);
+    assert.match(s.ok ? "" : s.errors.join(";"), /declarado como pasta/);
+    const ok = validateScope(wt, ["neon"], DENY, { allowWholeProject: false });
+    assert.ok(ok.ok && inScope("neon", ok.entries));
+  });
+});
+
+describe("folder target: a regular file with its own name is never authorized", () => {
+  it("verification and apply refuse a file `neon` for `neon/`; drift detection still sees it", () => {
+    const wt = tmp("duo-gate-wt-");
+    const s = validateScope(wt, ["neon/", "novo.txt"], DENY, { allowWholeProject: false });
     assert.ok(s.ok);
     const entries = s.ok ? s.entries : [];
-    assert.equal(inScope("novo.txt", entries), true);
-    assert.equal(inScope("neon/verificar.py", entries), true);
-    assert.equal(inScope("neon", entries), false);
+    assert.equal(mayWrite("neon/verificar.py", entries), true);
+    assert.equal(mayWrite("novo.txt", entries), true);
+    assert.equal(mayWrite("neon", entries), false);
+    assert.equal(inScope("neon", entries), true, "deriva na pasta-alvo continua visível");
+  });
+  it("the Gemini gate refuses the exact folder path and a resumed worktree with a file there", () => {
+    const wt = tmp("duo-gate-wt-");
+    const a: GateAllowlist = { worktreeRoot: wt, write: [{ rel: "neon", isDir: true }], deny: DENY, readOnly: false };
+    assert.equal(decideToolCall(call("write_file", { Path: join(wt, "neon"), Content: "x" }), a).decision, "deny");
+    writeFileSync(join(wt, "neon"), "sobra de tentativa anterior\n");
+    const r = resolveGeminiTargets(wt, [{ rel: "neon", isDir: true }], []);
+    assert.equal(r.ok, false);
+    assert.match(r.ok ? "" : r.reason, /pasta existe como arquivo/);
   });
 });

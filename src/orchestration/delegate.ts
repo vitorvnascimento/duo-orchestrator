@@ -26,7 +26,7 @@ import { duoDir } from "../paths.js";
 import { readEffectiveCodexConfig } from "../permissions/codex-effective-config.js";
 import { computerUseBlockReason } from "../permissions/computer-use.js";
 import { authBlockReason, checkAuth, childEnv, codexConfiguredModel, defaultAuthPaths, type AuthPaths } from "../permissions/auth.js";
-import { inScope, isDenied, validateScope, type ScopeEntry } from "../permissions/scope.js";
+import { inScope, isDenied, mayWrite, validateScope, type ScopeEntry } from "../permissions/scope.js";
 import { createStreamRedactor, redact, redactDeep } from "../redact.js";
 import { loadSchema, validate } from "../schema.js";
 import { transition } from "../state/machine.js";
@@ -1768,7 +1768,7 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
           return info ? [{ path: rel, ...info }] : [];
         })
       : undefined;
-  const outOfScope = readOnly ? changed : changed.filter((x) => !inScope(x, entries) && !deniedTouched.includes(x));
+  const outOfScope = readOnly ? changed : changed.filter((x) => !mayWrite(x, entries) && !deniedTouched.includes(x));
   const claimed = new Set([...(outcome.report?.filesChanged ?? []).map((p) => normalizeClaimed(execCwd, p)), ...placedByBridge]);
   const actual = new Set(changed);
   const claimsMismatch = [

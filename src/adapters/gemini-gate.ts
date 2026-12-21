@@ -247,7 +247,7 @@ export function decideToolCall(input: unknown, allow: GateAllowlist, canon: (p: 
       if (isProtectedRel(rel)) return deny(`caminho protegido: ${rel}`);
       const denied = isDenied(rel, allow.deny);
       if (denied) return deny(`caminho negado (${denied}): ${rel}`);
-      const exact = allow.write.some((t) => rel === t.rel);
+      const exact = allow.write.some((t) => rel === t.rel && !t.isDir);
       const grants = allow.write.filter((t) => t.isDir && rel.startsWith(`${t.rel}/`));
       if (!exact && !grants.length) return deny(`fora dos alvos autorizados: ${rel}`);
       // Abaixo de uma pasta liberada só nomes ASCII (mesma regra do perfil do SO, que olha só o trecho abaixo da pasta);
@@ -285,6 +285,12 @@ export function resolveGeminiTargets(
       let link = false;
       try { link = lstatSync(walk).isSymbolicLink(); } catch { break; }
       if (link) return { ok: false, reason: `alvo passa por link: ${rel}` };
+    }
+    // Retomada ou troca de executor: a worktree guardada pode ter um arquivo onde o pedido declara pasta.
+    if (w.isDir) {
+      let notDir = false;
+      try { notDir = !lstatSync(join(root, rel)).isDirectory(); } catch { notDir = false; }
+      if (notDir) return { ok: false, reason: `alvo declarado como pasta existe como arquivo: ${rel}` };
     }
     let abs: string;
     try { abs = canonicalPath(join(root, rel)); }

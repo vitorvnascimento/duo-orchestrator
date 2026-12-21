@@ -120,6 +120,10 @@ export function validateScope(projectRoot: string, allowed: string[], deny: stri
       const st = lstatSync(abs);
       exists = true;
       isDir = st.isDirectory();
+      if (!isDir && /[\\/]$/.test(raw)) {
+        errors.push(`declarado como pasta, mas existe como arquivo: ${rel}`);
+        continue;
+      }
     } catch {
       // Caminho novo: barra no fim ("neon/") marca pasta, senão é arquivo.
       isDir = /[\\/]$/.test(raw);
@@ -138,7 +142,11 @@ export function validateScope(projectRoot: string, allowed: string[], deny: stri
 }
 
 export function inScope(rel: string, entries: ScopeEntry[]): boolean {
-  // Alvo declarado como pasta não aceita um arquivo comum com o próprio nome.
+  return entries.some((e) => e.rel === "." || rel === e.rel || rel.startsWith(`${e.rel}/`));
+}
+
+/** Autoriza um arquivo alterado: como inScope, mas um alvo de pasta não aceita arquivo comum com o próprio nome. */
+export function mayWrite(rel: string, entries: ScopeEntry[]): boolean {
   return entries.some((e) => e.rel === "." || (rel === e.rel && !e.isDir) || rel.startsWith(`${e.rel}/`));
 }
 

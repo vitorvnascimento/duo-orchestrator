@@ -8,7 +8,7 @@ import { isPidAlive, isPidTreeAlive, killPidTree, runQuick } from "../adapters/p
 import { loadConfig } from "../config.js";
 import { captureState, componentsAreReal, git, gitBin, gitEnv, gitFilterHit, patchTouchesLink, widens, regroups, newGids, objectAccess, objectExposes, reachableRead, hashPath, headCommit, nestedRoots, patchPaths, repoRoot } from "../git.js";
 import { redact } from "../redact.js";
-import { inScope, isDenied, validateScope } from "../permissions/scope.js";
+import { inScope, isDenied, mayWrite, validateScope } from "../permissions/scope.js";
 import { TRANSITIONS, canTransition, isTerminal, transition } from "../state/machine.js";
 import { recoverSlotsLocked, withAdmission } from "../state/slots.js";
 import { present, removeWithRetry, Store } from "../state/store.js";
@@ -557,7 +557,7 @@ function applyAdmitted(projectRoot: string, taskId: string, ackDrift: boolean): 
   if ("error" in parsed) return { ok: false, message: `não foi possível ler os caminhos do patch: ${redact(parsed.error)}; nada foi aplicado` };
   const patchFiles = parsed.paths; // crus para política e hashes; redigidos só nas mensagens
   // A política vale na hora do apply: um caminho que saiu do escopo ou passou a ser negado recusa o patch inteiro.
-  const unauthorized = patchFiles.filter((rel) => !inScope(rel, scope.entries) || isDenied(rel, cfg.scope.deny) !== null);
+  const unauthorized = patchFiles.filter((rel) => !mayWrite(rel, scope.entries) || isDenied(rel, cfg.scope.deny) !== null);
   if (unauthorized.length) return { ok: false, message: `o patch mexe em caminhos que a política atual não autoriza (fora do escopo ou negados): ${redact(unauthorized.join(", "))}; nada foi aplicado` };
   const nestedRefusal = () => {
     const nested = nestedRoots(projectRoot, patchFiles);
