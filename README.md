@@ -27,7 +27,7 @@ You keep talking to Claude Code or Codex as usual. That agent is the **brain**. 
 ```text
 You: "/duo-delegate build the home page and a robot illustration at assets/robo.png"
 
-Claude (Opus 5.5, brain)  ── writes the HTML/CSS
+Claude (Opus 5.6, brain)  ── writes the HTML/CSS
           │
           └─ duo delegate ──▶ Codex (GPT-6-Astra) ── generates assets/robo.png
                                │

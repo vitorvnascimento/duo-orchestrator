@@ -14,7 +14,7 @@ describe("seleção adaptativa I5/I8", () => {
   for (const [provider, tier, model, effort] of [
     ["claude", "light", "claude-haiku-4-5-20251001", null], ["codex", "light", "gpt-6-luna", "medium"],
     ["claude", "standard", "claude-sonnet-5-5", "medium"], ["codex", "standard", "gpt-6.1-sol", "medium"],
-    ["claude", "deep", "claude-opus-5-5", "high"], ["codex", "deep", "gpt-6-astra", "high"],
+    ["claude", "deep", "claude-opus-5-6", "high"], ["codex", "deep", "gpt-6-astra", "high"],
   ] as const) it(`${provider}/${tier}`, () => {
     const result = selectModel(adaptiveCatalog, DEFAULT_CONFIG, provider, tier, { candidates: [], floor: tier });
     assert.equal(result?.model, model); assert.equal(result?.effort, effort);

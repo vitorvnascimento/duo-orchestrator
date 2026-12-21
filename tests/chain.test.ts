@@ -164,7 +164,7 @@ it("Chain: capacidade de alias impede repetir o mesmo modelo pelo ID canônico",
   const out = await delegate({ cwd: s.root, requestPath: s.request(baseRequest("codex", { adaptive: true, model: "sonnet", risk: "medium", acceptance: ok })),
     env: { ...s.env, FAKE_ADAPTIVE_CATALOG: "1", FAKE_SCENARIO_BY_ATTEMPT: JSON.stringify({ 1: "capacity", 2: "success" }) }, authPaths: s.authPaths });
   assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
-  assert.deepEqual(s.execCalls().map((c) => c.model), ["sonnet", "claude-opus-5-5"]);
+  assert.deepEqual(s.execCalls().map((c) => c.model), ["sonnet", "claude-opus-5-6"]);
 });
 
 it("Chain: esforço nativo confirmado aumenta o mínimo persistido", async () => {
@@ -254,7 +254,7 @@ for (const reason of ["quota", "escalation"] as const) it(`Chain: interrupção 
   await assert.rejects(delegate({ cwd: s.root, requestPath: s.request(request), env: { ...s.env, FAKE_ADAPTIVE_CATALOG: "1", ...(reason === "quota" ? { FAKE_SCENARIO: "rate-limit" } : {}) }, authPaths: s.authPaths }), /interrupção após persistir/);
   fault.mock.restore();
   const store = new Store(s.root), chain = store.listChains(store.listRuns()[0]!.runId)[0]!;
-  const expectedModel = reason === "quota" ? "claude-opus-5-5" : "gpt-6-astra";
+  const expectedModel = reason === "quota" ? "claude-opus-5-6" : "gpt-6-astra";
   assert.equal(chain.attempts[1]?.reason, reason);
   assert.equal(chain.attempts[1]?.model, expectedModel);
   assert.equal(chain.attempts[1]?.state, "planned");

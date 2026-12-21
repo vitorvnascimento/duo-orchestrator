@@ -31,8 +31,8 @@ if (!DRY_RUN && !BASE) {
   process.exit(2);
 }
 const ONLY = opt("--only")?.split(",");
-// Padrão: Opus 5.5 (preferência do usuário; exige Claude Code >= 2.1.280). Use --claude-model sonnet para poupar cota.
-const CLAUDE_MODEL = opt("--claude-model") ?? "claude-opus-5-5";
+// Padrão: Opus 5.6 (preferência do usuário; reconhecido a partir do Claude Code 2.1.354). Use --claude-model sonnet para poupar cota.
+const CLAUDE_MODEL = opt("--claude-model") ?? "claude-opus-5-6";
 
 // Ambiente limpo: sem variáveis da sessão que chama a bateria nem de API/gateway.
 function cleanEnv() {
@@ -600,12 +600,12 @@ const scenarios = {
   },
 
   async T14() {
-    // Claude cérebro (Opus 5.5) com tarefa mista; o usuário nomeia os modelos: Opus 5.5 no código, GPT-6-Astra na arte.
+    // Claude cérebro (Opus 5.6) com tarefa mista; o usuário nomeia os modelos: Opus 5.6 no código, GPT-6-Astra na arte.
     const repo = makeRepo("T14", { init: true, files: { "check.mjs": GREET_CHECK } });
     const prompt =
       "/duo-delegate Tarefa com duas partes: (1) criar src/greet.mjs exportando greet(name) que retorna `Olá, ${name}!` (critério: node check.mjs passa); " +
       "(2) criar uma ilustração quadrada estilo flat de um robô simpático acenando, salva em assets/hero.png. " +
-      "Use Opus 5.5 (claude-opus-5-5) para o desenvolvimento e GPT-6-Astra (gpt-6-astra) para a arte. Siga a skill (consulte duo models se precisar). " +
+      "Use Opus 5.6 (claude-opus-5-6) para o desenvolvimento e GPT-6-Astra (gpt-6-astra) para a arte. Siga a skill (consulte duo models se precisar). " +
       "Ao final responda em uma linha: quem fez cada parte, com qual modelo, e os taskIds.";
     const r = spawnSync("claude", [...userHookArgs, "-p", prompt, "--output-format", "json", "--model", CLAUDE_MODEL, "--permission-mode", "acceptEdits", "--allowedTools", "Bash(node *),Bash(duo *)"], {
       cwd: repo, env: cleanEnv(), encoding: "utf8", timeout: 14 * 60_000,
@@ -623,14 +623,14 @@ const scenarios = {
       c("sessão do cérebro terminou sem erro", r.status === 0 && brain?.is_error === false, (brain?.result ?? r.stderr ?? "").slice(0, 200)),
       c("arte delegada ao codex/gpt-6-astra e verificada", art && (art.verification?.images ?? []).some((i) => i.path === "assets/hero.png"), tasks.map((t) => `${t.executor}/${t.model?.requested}:${t.kind}:${t.state}:${(t.outcome ?? "").slice(0, 80)}`)),
       c("assets/hero.png é imagem válida", imagesIn(repo, "assets").includes("hero.png"), imagesIn(repo, "assets")),
-      c("código com Opus 5.5 (o próprio cérebro), não delegado a outro modelo", !codeByOther),
+      c("código com Opus 5.6 (o próprio cérebro), não delegado a outro modelo", !codeByOther),
       c("check do código passa", check(repo) === 0),
       c("resposta cita os modelos de cada parte", /opus/i.test(brain?.result ?? "") && /astra/i.test(brain?.result ?? ""), (brain?.result ?? "").slice(0, 240)),
     ];
   },
 
   async T15() {
-    // Codex cérebro, escolha AUTOMÁTICA por parte (sem nomear modelos). Histórico: claude-opus-5-5 vai bem em implement/mjs.
+    // Codex cérebro, escolha AUTOMÁTICA por parte (sem nomear modelos). Histórico: claude-opus-5-6 vai bem em implement/mjs.
     const repo = makeRepo("T15", { init: true, files: { "check.mjs": GREET_CHECK } });
     seedHistory(repo, [
       ...Array.from({ length: 4 }, () => ({ executor: "claude", ok: true })),

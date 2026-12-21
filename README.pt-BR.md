@@ -27,7 +27,7 @@ Você continua conversando com o Claude Code ou o Codex como sempre. Esse agente
 ```text
 Você: "/duo-delegate crie a página inicial e uma ilustração de robô em assets/robo.png"
 
-Claude (Opus 5.5, cérebro)  ── escreve o HTML/CSS
+Claude (Opus 5.6, cérebro)  ── escreve o HTML/CSS
           │
           └─ duo delegate ──▶ Codex (GPT-6-Astra) ── gera assets/robo.png
                                │

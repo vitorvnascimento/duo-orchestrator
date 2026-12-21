@@ -82,7 +82,7 @@ export type DuoConfig = {
     };
     /** Candidatos usados só quando o catálogo das contas não pode ser descoberto (duo models). */
     candidates: { executor: Provider; model: string | null }[];
-    /** Se definido, restringe o roteador a estes modelos ("claude:claude-opus-5-5", "codex:gpt-6-astra"). */
+    /** Se definido, restringe o roteador a estes modelos ("claude:claude-opus-5-6", "codex:gpt-6-astra"). */
     include: string[] | null;
     /** Modelos que o roteador nunca recomenda ("provider:modelo"). */
     exclude: string[];
@@ -111,8 +111,8 @@ export const DEFAULT_CONFIG: DuoConfig = {
     acceptanceTimeoutSec: 300,
   },
   executors: {
-    // Preferência do usuário: Opus 5.5 como executor Claude. Exige Claude Code >= 2.1.280 (erro real observado na 2.1.114).
-    claude: { command: null, model: "claude-opus-5-5", settingSources: "user", strictMcpConfig: true, disableSlashCommands: true },
+    // Preferência do usuário: Opus 5.6 como executor Claude. Reconhecido a partir do Claude Code 2.1.354 (a 2.1.353 executa, mas avisa unrecognized_model).
+    claude: { command: null, model: "claude-opus-5-6", settingSources: "user", strictMcpConfig: true, disableSlashCommands: true },
     codex: { command: null, model: null, ignoreUserConfig: false, disableUserExtensions: true },
     gemini: { command: null, model: null, enabled: false },
   },
@@ -148,7 +148,7 @@ export const DEFAULT_CONFIG: DuoConfig = {
     extraModels: [],
     adaptive: { enabled: true, tiers: [], lightMaxFiles: 3, maxAttempts: 2, downgradeMinSuccess: 0.85, quotaWarnPercent: 90 },
     candidates: [
-      { executor: "claude", model: "claude-opus-5-5" },
+      { executor: "claude", model: "claude-opus-5-6" },
       { executor: "codex", model: null },
     ],
     include: null,

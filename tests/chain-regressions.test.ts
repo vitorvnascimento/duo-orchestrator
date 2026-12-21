@@ -96,7 +96,7 @@ it("rodada 3 achado 2: fallback Astra/high para Opus/high rejeita init Sonnet/hi
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
   const task = new Store(s.root).findTask(String(out.summary.taskId))!;
-  assert.equal(task.model.requested, "claude-opus-5-5");
+  assert.equal(task.model.requested, "claude-opus-5-6");
   assert.equal(task.verification?.acceptance.length, 0);
   assert.match(String(out.summary.outcome), /piso deep/);
 });

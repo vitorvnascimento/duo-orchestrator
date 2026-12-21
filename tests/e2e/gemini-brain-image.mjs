@@ -1,4 +1,4 @@
-// Cérebro Claude (Opus 5.5) → executor Gemini (imagem) → duo apply, pela skill duo-delegate. CONSOME COTA.
+// Cérebro Claude (Opus 5.6) → executor Gemini (imagem) → duo apply, pela skill duo-delegate. CONSOME COTA.
 // Uso: node tests/e2e/gemini-brain-image.mjs <raiz-do-duo> <dir-descartável> (agy na lista de imagem da plataforma)
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -36,7 +36,7 @@ const prompt = "/duo-delegate Crie uma ilustração quadrada estilo flat de um r
   "Delegue a arte ao executor Gemini (executor gemini, kind asset, needs image_generation), risk=low, e integre o resultado com duo apply. Siga a skill. " +
   "Ao final responda em uma linha: quem fez a arte, com qual executor, e o taskId.";
 const t0 = Date.now();
-const r = spawnSync(claude.command, [...claude.prefixArgs, "--settings", JSON.stringify({ disableAllHooks: true }), "-p", prompt, "--output-format", "json", "--model", "claude-opus-5-5", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(node *),Bash(duo *)"], { cwd: repo, env, encoding: "utf8", timeout: 20 * 60_000 });
+const r = spawnSync(claude.command, [...claude.prefixArgs, "--settings", JSON.stringify({ disableAllHooks: true }), "-p", prompt, "--output-format", "json", "--model", "claude-opus-5-6", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(node *),Bash(duo *)"], { cwd: repo, env, encoding: "utf8", timeout: 20 * 60_000 });
 let brain = null; try { brain = JSON.parse(r.stdout); } catch {}
 const runs = join(repo, ".duo", "runs");
 const tasks = existsSync(runs) ? readdirSync(runs).flatMap((x) => { const td = join(runs, x, "tasks"); return existsSync(td) ? readdirSync(td).map((t) => join(td, t, "task.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8"))) : []; }) : [];

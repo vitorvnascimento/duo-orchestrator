@@ -8,7 +8,7 @@ const model = (id: string, patch: Partial<ModelInfo> = {}): ModelInfo => ({ prov
 
 describe("nível por família e configuração", () => {
   for (const [id, tier, extra] of [
-    ["claude-opus-5-5", "deep", false], ["claude-opus-5-5[1m]", "deep", true],
+    ["claude-opus-5-6", "deep", false], ["claude-opus-5-6[1m]", "deep", true],
     ["claude-fable-5-1[1m]", "deep", true], ["claude-sonnet-5-5", "standard", false],
     ["claude-haiku-4-5-20251001", "light", false], ["gpt-6.1-sol", "standard", false],
     ["gpt-6-astra", "deep", false], ["gpt-6-sol", "standard", false], ["gpt-6-luna", "light", false],
@@ -24,9 +24,9 @@ describe("nível por família e configuração", () => {
     const cfg = structuredClone(DEFAULT_CONFIG);
     cfg.routing.adaptive.tiers = [{ match: "custom", tier: "light" }, { match: "opus", tier: "standard" }];
     for (const patch of [{ id: "CUSTOM" }, { aliases: ["CUSTOM"] }, { displayName: "CUSTOM" }]) {
-      assert.deepEqual(tierOf(model("claude-opus-5-5", patch), cfg), { tier: "light", presumed: false });
+      assert.deepEqual(tierOf(model("claude-opus-5-6", patch), cfg), { tier: "light", presumed: false });
     }
-    assert.deepEqual(tierOf(model("claude-opus-5-5"), cfg), { tier: "standard", presumed: false });
+    assert.deepEqual(tierOf(model("claude-opus-5-6"), cfg), { tier: "standard", presumed: false });
     assert.deepEqual(tierOf(model("foo", { aliases: ["Sonnet"] }), DEFAULT_CONFIG), { tier: "standard", presumed: false });
     assert.deepEqual(tierOf(model("foo", { displayName: "Haiku 4.5" }), DEFAULT_CONFIG), { tier: "light", presumed: false });
     assert.deepEqual(tierOf(model("solution"), DEFAULT_CONFIG), { tier: "standard", presumed: true });
@@ -37,7 +37,7 @@ describe("versões e uso extra", () => {
   for (const [a, b, expected] of [
     ["gpt-6.1-sol", "gpt-6-sol", 1], ["gpt-6-sol", "gpt-5.6-sol", 1], ["gpt-6.10-sol", "gpt-6.2-sol", 1],
     ["claude-sonnet-5-5", "claude-sonnet-5", 1], ["claude-haiku-4-5-20251001", "claude-haiku-4-5", 0],
-    ["claude-opus-5-5[1m]", "claude-opus-5-5", 0], ["gpt-6-sol", "gpt-6-astra", 0], ["foo-1", "foo-2", 0],
+    ["claude-opus-5-6[1m]", "claude-opus-5-6", 0], ["gpt-6-sol", "gpt-6-astra", 0], ["foo-1", "foo-2", 0],
   ] as const) {
     it(`${a} / ${b}`, () => {
       assert.equal(compareModelVersions(a, b), expected);
@@ -46,7 +46,7 @@ describe("versões e uso extra", () => {
   }
   it("créditos explícitos na descrição; preço genérico de API não conta", () => {
     for (const description of ["Draws from usage credits", "Uses extra usage", "Draws from usage credits · $4/$20 per Mtok"]) assert.equal(extraUsage(model("foo", { description })), true);
-    for (const description of ["included", "$ is a symbol", "Most capable", "10 per Mtok", "$5.00 / Mtok", "$ 0.50", "Opus 5.5 · $4/$20 per Mtok"]) assert.equal(extraUsage(model("foo", { description })), false);
+    for (const description of ["included", "$ is a symbol", "Most capable", "10 per Mtok", "$5.00 / Mtok", "$ 0.50", "Opus 5.6 · $4/$20 per Mtok"]) assert.equal(extraUsage(model("foo", { description })), false);
   });
 });
 
@@ -74,8 +74,8 @@ describe("esforço suportado", () => {
 it("rodada 14: preço genérico de API não é uso extra; créditos explícitos e [1m] são", async () => {
   const { extraUsage } = await import("../src/adapters/tiers.js");
   const m = (id: string, description: string) => ({ provider: "claude" as const, id, aliases: [], displayName: id, description, efforts: [], contextWindow: null, vendorRecommended: false, legacy: false, capabilities: [] as ("code")[] });
-  assert.equal(extraUsage(m("claude-opus-5-5", "Opus 5.5 · Best for everyday, complex tasks · $4/$20 per Mtok")), false);
+  assert.equal(extraUsage(m("claude-opus-5-6", "Opus 5.6 · Best for everyday, complex tasks · $4/$20 per Mtok")), false);
   assert.equal(extraUsage(m("claude-sonnet-5-5", "Sonnet 5.5 · $2/$10 per Mtok")), false);
-  assert.equal(extraUsage(m("claude-opus-5-5[1m]", "Opus 5.5 with 1M context")), true);
+  assert.equal(extraUsage(m("claude-opus-5-6[1m]", "Opus 5.6 with 1M context")), true);
   assert.equal(extraUsage(m("claude-x", "Draws from usage credits · $4/$20 per Mtok")), true);
 });

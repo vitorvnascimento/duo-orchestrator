@@ -29,7 +29,7 @@ function seed(store: Store, items: Seed[]): void {
     const t = {
       taskId, runId, state: it.infra ? "blocked" : it.ok ? "succeeded" : "failed", history: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
       brain: it.executor === "claude" ? "codex" : "claude", executor: it.executor, kind: it.kind ?? "implement", tags: it.tags ?? ["ts"], risk: "medium",
-      model: { requested: it.model === undefined ? (it.executor === "claude" ? "claude-opus-5-5" : null) : it.model, reported: null, reportedSource: "unavailable" },
+      model: { requested: it.model === undefined ? (it.executor === "claude" ? "claude-opus-5-6" : null) : it.model, reported: null, reportedSource: "unavailable" },
       executorReport: it.infra ? null : { status: it.ok || it.overclaim ? "completed" : "failed", summary: "", filesChanged: [], testsRun: [], limitations: [], blockedReason: null },
       verification: { acceptance: [{ name: "t", argv: ["x"], ran: true, passed: it.ok, exitCode: it.ok ? 0 : 1, durationMs: 1, outputTail: "" }] },
       metrics: { wallMs: it.wallMs ?? 30_000 }, outcome: it.infra ? "limite/cota do x atingido" : null,
@@ -55,7 +55,7 @@ function standardOnlyCatalog(): typeof adaptiveCatalog {
 
 describe("recomendação adaptativa", () => {
   it("prefere nível-alvo disponível em outra conta antes de subir", () => {
-    sb = makeSandbox({ routing: { include: ["claude:claude-opus-5-5", "codex:gpt-6.1-sol"] } });
+    sb = makeSandbox({ routing: { include: ["claude:claude-opus-5-6", "codex:gpt-6.1-sol"] } });
     const r = recommend(new Store(sb.root), loadConfig(sb.root), { kind: "implement", tags: [], risk: "medium", brain: null }, allUp, adaptiveCatalog);
     assert.equal(r.selection?.model, "gpt-6.1-sol"); assert.equal(r.selection?.tier, "standard");
   });
@@ -70,7 +70,7 @@ describe("recomendação adaptativa", () => {
   });
   it("melhor evidência entre fornecedores no nível; cérebro deep recomenda delegar light", () => {
     sb = makeSandbox(); const store = new Store(sb.root), cfg = loadConfig(sb.root);
-    const q = { kind: "implement" as const, tags: ["ts"], risk: "low" as const, brain: "claude" as const, brainModel: "claude-opus-5-5", objective: "Adicionar constante", paths: [{ rel: "src/app.ts", isDir: false }], acceptance: { criteria: ["ok"], commands: [{ name: "ok", argv: ["node", "-e", "process.exit(0)"] }] } };
+    const q = { kind: "implement" as const, tags: ["ts"], risk: "low" as const, brain: "claude" as const, brainModel: "claude-opus-5-6", objective: "Adicionar constante", paths: [{ rel: "src/app.ts", isDir: false }], acceptance: { criteria: ["ok"], commands: [{ name: "ok", argv: ["node", "-e", "process.exit(0)"] }] } };
     seed(store, Array.from({ length: 4 }, () => ({ executor: "codex" as const, model: "gpt-6-luna", ok: true })));
     const r = recommend(store, cfg, q, allUp, adaptiveCatalog);
     assert.equal(r.decision.action, "delegate"); assert.equal(r.decision.model, "gpt-6-luna"); assert.equal(r.decision.effort, "medium");
@@ -84,21 +84,21 @@ describe("recomendação adaptativa", () => {
     const q = { kind: "implement" as const, tags: ["mjs"], risk: "low" as const, brain: "codex" as const, brainModel: "gpt-6-astra" };
     // Histórico com Opus (Claude ok) e Codex (overclaim); a seleção de hoje escolhe outro modelo Claude (Sonnet/Haiku).
     seed(store, [
-      ...Array.from({ length: 4 }, () => ({ executor: "claude" as const, model: "claude-opus-5-5", tags: ["mjs"], ok: true })),
+      ...Array.from({ length: 4 }, () => ({ executor: "claude" as const, model: "claude-opus-5-6", tags: ["mjs"], ok: true })),
       ...Array.from({ length: 4 }, () => ({ executor: "codex" as const, model: null, tags: ["mjs"], ok: false, overclaim: true })),
     ]);
     for (const query of [q, (({ brainModel: _x, ...rest }) => rest)(q)]) {
       const r = recommend(store, cfg, query, allUp, adaptiveCatalog);
       assert.equal(r.decision.action, "delegate", JSON.stringify(r.decision));
       assert.equal(r.decision.executor, "claude");
-      assert.notEqual(r.decision.model, "claude-opus-5-5", "modelo pela complexidade, não pelo histórico");
+      assert.notEqual(r.decision.model, "claude-opus-5-6", "modelo pela complexidade, não pelo histórico");
     }
     const r = recommend(store, cfg, (({ brainModel: _x, ...rest }) => rest)(q), allUp, adaptiveCatalog);
     assert.ok(r.decision.why.some((w) => /histórico do fornecedor/.test(w)));
     // Diferença pouco nítida: continua juízo.
     const sb2 = makeSandbox(); const store2 = new Store(sb2.root);
     seed(store2, [
-      ...Array.from({ length: 4 }, (_, i) => ({ executor: "claude" as const, model: "claude-opus-5-5", tags: ["mjs"], ok: i < 2 })),
+      ...Array.from({ length: 4 }, (_, i) => ({ executor: "claude" as const, model: "claude-opus-5-6", tags: ["mjs"], ok: i < 2 })),
       ...Array.from({ length: 4 }, (_, i) => ({ executor: "codex" as const, model: null, tags: ["mjs"], ok: i < 1 })),
     ]);
     // Como no T13 real (cérebro sem --brain-model): sem a economia de cota do cérebro, vale só a evidência.
@@ -109,15 +109,15 @@ describe("recomendação adaptativa", () => {
   it("rodada 14: providerLead e seleção apontam para o mesmo fornecedor, inclusive com economia de cota do cérebro", () => {
     sb = makeSandbox(); const store = new Store(sb.root), cfg = loadConfig(sb.root);
     seed(store, [
-      ...Array.from({ length: 3 }, () => ({ executor: "claude" as const, model: "claude-opus-5-5", kind: "review" as const, tags: ["ts"], ok: true })),
+      ...Array.from({ length: 3 }, () => ({ executor: "claude" as const, model: "claude-opus-5-6", kind: "review" as const, tags: ["ts"], ok: true })),
       ...Array.from({ length: 3 }, () => ({ executor: "codex" as const, model: "gpt-6-sol", kind: "review" as const, tags: ["ts"], ok: false, overclaim: true })),
     ]);
-    for (const brainModel of ["claude-opus-5-5", undefined]) {
+    for (const brainModel of ["claude-opus-5-6", undefined]) {
       const q = { kind: "review" as const, tags: ["ts"], risk: "medium" as const, brain: "claude" as const, ...(brainModel ? { brainModel } : {}) };
       const r = recommend(store, cfg, q, allUp, adaptiveCatalog);
       assert.equal(r.decision.executor, "claude", JSON.stringify({ decision: r.decision, selection: r.selection }));
       assert.equal(r.selection?.model, r.decision.model, "seleção e decisão coerentes");
-      assert.notEqual(r.decision.model, "claude-opus-5-5");
+      assert.notEqual(r.decision.model, "claude-opus-5-6");
     }
   });
   it("redução só dentro dos pisos; extra não ganha por evidência sem ack+include", () => {
@@ -204,7 +204,7 @@ describe("roteador por evidência (contrato 0.2.0 sem seleção adaptativa)", ()
     const r2 = recommend(store, legacyConfig(sb.root), { kind: "implement", tags: ["ts"], risk: "medium", brain: "codex" }, allUp);
     assert.equal(r2.decision.action, "delegate");
     assert.equal(r2.decision.executor, "claude");
-    assert.equal(r2.decision.model, "claude-opus-5-5");
+    assert.equal(r2.decision.model, "claude-opus-5-6");
   });
 
   it("declarar sucesso e reprovar na verificação pesa contra; rejeição do cérebro conta como falha", () => {
@@ -247,15 +247,15 @@ describe("roteador por evidência (contrato 0.2.0 sem seleção adaptativa)", ()
   });
 
   it("modelos diferentes do mesmo cliente são candidatos distintos", () => {
-    sb = makeSandbox({ routing: { candidates: [{ executor: "claude", model: "claude-opus-5-5" }, { executor: "claude", model: "sonnet" }] } });
+    sb = makeSandbox({ routing: { candidates: [{ executor: "claude", model: "claude-opus-5-6" }, { executor: "claude", model: "sonnet" }] } });
     const store = new Store(sb.root);
     seed(store, [
       ...Array.from({ length: 3 }, () => ({ executor: "claude" as const, model: "sonnet", ok: false })),
-      ...Array.from({ length: 3 }, () => ({ executor: "claude" as const, model: "claude-opus-5-5", ok: true })),
+      ...Array.from({ length: 3 }, () => ({ executor: "claude" as const, model: "claude-opus-5-6", ok: true })),
     ]);
     const r = recommend(store, legacyConfig(sb.root), { kind: "implement", tags: ["ts"], risk: "medium", brain: "codex" }, allUp);
     assert.equal(r.decision.action, "delegate");
-    assert.equal(r.decision.model, "claude-opus-5-5");
+    assert.equal(r.decision.model, "claude-opus-5-6");
   });
 
   it("empate técnico desempata pelo menor tempo mediano (eficiência)", () => {
@@ -332,8 +332,8 @@ describe("catálogo das contas no roteador", async () => {
   const claudeModels = parseClaudeInitialize({
     account: { email: "x@y.z" },
     models: [
-      { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)" },
-      { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", description: "Most capable" },
+      { value: "default", resolvedModel: "claude-opus-5-6", displayName: "Default (recommended)" },
+      { value: "opus", resolvedModel: "claude-opus-5-6", displayName: "Opus 5.6", description: "Most capable" },
       { value: "sonnet", resolvedModel: "claude-sonnet-5", displayName: "Sonnet 5", description: "Most efficient" },
       { value: "claude-opus-4-6", resolvedModel: "claude-opus-4-6", displayName: "Opus 4.6", description: "Older model" },
     ],
@@ -359,7 +359,7 @@ describe("catálogo das contas no roteador", async () => {
   };
 
   it("interpreta os catálogos: alias, recomendado, legado, ocultos e ferramenta de imagem", () => {
-    assert.deepEqual(claudeModels.map((m) => m.id), ["claude-opus-5-5", "claude-sonnet-5", "claude-opus-4-6"]);
+    assert.deepEqual(claudeModels.map((m) => m.id), ["claude-opus-5-6", "claude-sonnet-5", "claude-opus-4-6"]);
     assert.deepEqual(claudeModels[0]?.aliases, ["opus"]);
     assert.equal(claudeModels[0]?.vendorRecommended, true);
     assert.equal(claudeModels[2]?.legacy, true);
@@ -373,7 +373,7 @@ describe("catálogo das contas no roteador", async () => {
 
   it("arte: só modelos com geração de imagem concorrem; cérebro Claude delega ao gpt-6-astra", () => {
     sb = makeSandbox();
-    const r = recommend(new Store(sb.root), loadConfig(sb.root), { kind: "asset", tags: ["png"], risk: "high", brain: "claude", brainModel: "claude-opus-5-5", needs: ["image_generation"] }, allUp, catalog);
+    const r = recommend(new Store(sb.root), loadConfig(sb.root), { kind: "asset", tags: ["png"], risk: "high", brain: "claude", brainModel: "claude-opus-5-6", needs: ["image_generation"] }, allUp, catalog);
     assert.ok(r.candidates.every((c) => c.executor === "codex"));
     assert.equal(r.decision.action, "delegate");
     assert.equal(r.decision.executor, "codex");

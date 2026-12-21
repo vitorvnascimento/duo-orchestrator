@@ -1,6 +1,6 @@
 ---
 name: duo-delegate
-description: "Coordenar Codex (cérebro) e Claude Code para executar tarefas com a melhor qualidade e eficiência. Descobre os modelos disponíveis nas contas conectadas e escolhe, por evidência e sem preferência de marca, o melhor modelo para cada subtarefa (ex.: Opus 5.5 para código, GPT-6-Astra para arte), seja você, outro modelo do mesmo fornecedor ou o Claude ou por uma ferramenta determinística, e delega pela ponte local duo com verificação independente. Use quando o usuário pedir para usar as duas IAs, delegar ou consultar o Claude, ou quando uma subtarefa delimitada se beneficiaria do outro agente."
+description: "Coordenar Codex (cérebro) e Claude Code para executar tarefas com a melhor qualidade e eficiência. Descobre os modelos disponíveis nas contas conectadas e escolhe, por evidência e sem preferência de marca, o melhor modelo para cada subtarefa (ex.: Opus 5.6 para código, GPT-6-Astra para arte), seja você, outro modelo do mesmo fornecedor ou o Claude ou por uma ferramenta determinística, e delega pela ponte local duo com verificação independente. Use quando o usuário pedir para usar as duas IAs, delegar ou consultar o Claude, ou quando uma subtarefa delimitada se beneficiaria do outro agente."
 ---
 
 # duo-delegate — cérebro: Codex · outro agente: Claude Code
@@ -42,7 +42,7 @@ Pergunte ao usuário só o que é indispensável e não dá para descobrir no re
    - `FAZER VOCÊ MESMO` → o melhor modelo é você: execute sem delegar.
    - `DECIDIR POR JULGAMENTO` → a evidência ainda é insuficiente. Decida pelos critérios de `references/decision-guide.md`. Em tarefas de **baixo risco**, prefira a exploração sugerida (gera evidência); em **alto risco**, implemente com quem você confia mais e peça **revisão cruzada** ao outro.
 4. Tarefa com partes diferentes (ex.: código + ilustração): rode o `recommend` **para cada parte** e use o modelo indicado em cada uma, mesmo que sejam fornecedores diferentes.
-5. Se o usuário nomear modelos ("Opus 5.5 para o código, GPT-6-Astra para a arte"), siga a escolha dele (`reason: user_requested`), desde que o modelo exista no catálogo.
+5. Se o usuário nomear modelos ("Opus 5.6 para o código, GPT-6-Astra para a arte"), siga a escolha dele (`reason: user_requested`), desde que o modelo exista no catálogo.
 6. Nunca escolha por marca, hábito ou por ser "você". Se escolher contra a recomendação, justifique no `rationale` com fatos (ex.: "exige o contexto de 3 decisões tomadas nesta conversa").
 
 `recommend` retorna `tier`, `effort` e `selection`. Use `--request` para fornecer objetivo, escopo e aceite reais; sem aceite no modo abreviado, o piso é `standard`. Informe o `executor` recomendado e omita `model` para a seleção automática acontecer dentro dele; use `model`, `effort` ou `complexity: light|standard|deep` para forçar. Risco alto ou sensível exige `deep`; `light` só vale para baixo risco, poucos arquivos, sem diretório no escopo e com comandos de aceite. No Windows, dentro do sandbox do Codex, o `git` pode recusar o repositório ("detected dubious ownership"); o `recommend` então sai com erro nas duas formas (`--request` não evita): peça aprovação para rodá-lo fora do sandbox, como o `delegate`.

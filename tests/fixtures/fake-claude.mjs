@@ -72,11 +72,11 @@ if (valueOf("--input-format") === "stream-json") {
           response: {
             account: { email: "user@example.com" },
             models: process.env.FAKE_ADAPTIVE_CATALOG ? [
-              { value: "default", resolvedModel: "claude-opus-5-5" },
-              ...["claude-opus-5-5", "claude-fable-5-1[1m]", "claude-sonnet-5-5", "claude-haiku-4-5-20251001"].map((id) => ({ value: id, resolvedModel: id, displayName: id, description: id.includes("[1m]") ? "usage credits" : "", supportedEffortLevels: id.includes("haiku") ? [] : ["low", "medium", "high", "xhigh"] })),
+              { value: "default", resolvedModel: "claude-opus-5-6" },
+              ...["claude-opus-5-6", "claude-fable-5-1[1m]", "claude-sonnet-5-5", "claude-haiku-4-5-20251001"].map((id) => ({ value: id, resolvedModel: id, displayName: id, description: id.includes("[1m]") ? "usage credits" : "", supportedEffortLevels: id.includes("haiku") ? [] : ["low", "medium", "high", "xhigh"] })),
             ] : [
-              { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)", description: "Opus 5.5 · Best for everyday, complex tasks", supportedEffortLevels: ["low", "high"] },
-              { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", description: "Most capable for ambitious work", supportedEffortLevels: ["low", "high"] },
+              { value: "default", resolvedModel: "claude-opus-5-6", displayName: "Default (recommended)", description: "Opus 5.6 · Best for everyday, complex tasks", supportedEffortLevels: ["low", "high"] },
+              { value: "opus", resolvedModel: "claude-opus-5-6", displayName: "Opus 5.6", description: "Most capable for ambitious work", supportedEffortLevels: ["low", "high"] },
               { value: "sonnet", resolvedModel: "claude-sonnet-5", displayName: "Sonnet 5", description: "Most efficient for everyday tasks" },
               { value: "claude-opus-4-6", resolvedModel: "claude-opus-4-6", displayName: "Opus 4.6", description: "Older model, kept for compatibility" },
             ],
@@ -95,7 +95,7 @@ log({ cmd: "print", pid: process.pid, model: valueOf("--model") ?? null, effort:
 const session = "sess-claude-123";
 const init = {
   type: "system", subtype: "init", session_id: session,
-  model: process.env.FAKE_CLAUDE_REPORTED_MODEL ?? (scenario === "model-fallback" ? "claude-opus-4-7" : valueOf("--model") ?? "claude-opus-5-5"), tools: ["Read"], mcp_servers: [],
+  model: process.env.FAKE_CLAUDE_REPORTED_MODEL ?? (scenario === "model-fallback" ? "claude-opus-4-7" : valueOf("--model") ?? "claude-opus-5-6"), tools: ["Read"], mcp_servers: [],
 };
 // Como a CLI real: a resposta traz message.model com o nome servido pela API (a variante [1m] é removida antes da API).
 const served = (name) => name.replace(/\[1m\]$/i, "");
@@ -104,12 +104,12 @@ const assistant = assistantFrom(process.env.FAKE_CLAUDE_ASSISTANT_MODEL ?? serve
 const usage = { input_tokens: 1200, output_tokens: 340, cache_creation_input_tokens: 100, cache_read_input_tokens: 800 };
 const result = (structured) => ({
   type: "result", subtype: "success", is_error: false, session_id: session, result: "done", structured_output: structured,
-  total_cost_usd: 0.0421, usage, modelUsage: process.env.FAKE_CLAUDE_MODEL_USAGE ? JSON.parse(process.env.FAKE_CLAUDE_MODEL_USAGE) : { [process.env.FAKE_CLAUDE_REPORTED_MODEL ?? valueOf("--model") ?? "claude-opus-5-5"]: {} }, num_turns: 3, duration_ms: 4200, permission_denials: [],
+  total_cost_usd: 0.0421, usage, modelUsage: process.env.FAKE_CLAUDE_MODEL_USAGE ? JSON.parse(process.env.FAKE_CLAUDE_MODEL_USAGE) : { [process.env.FAKE_CLAUDE_REPORTED_MODEL ?? valueOf("--model") ?? "claude-opus-5-6"]: {} }, num_turns: 3, duration_ms: 4200, permission_denials: [],
 });
 
 switch (scenario) {
   case "version-too-old":
-    // Envelope real observado com a CLI 2.1.114 pedindo claude-opus-5-5 (exit 0, is_error true).
+    // Envelope real observado com a CLI 2.1.114 pedindo claude-opus-5-6 (exit 0, is_error true).
     emit({
       type: "result", subtype: "success", is_error: true, api_error_status: 400, session_id: session,
       result: 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Claude Code 2.1.114 does not support this model; version 2.1.280 or newer is required. Run \'claude update\', or update the Claude desktop app, then try again.","details":{"error_code":"claude_code_version_too_old"}}}',

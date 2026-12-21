@@ -135,14 +135,14 @@ describe("catálogo: fallbacks", () => {
 
     const out = await delegate({
       cwd: s.root,
-      requestPath: s.request(baseRequest("claude", { model: "gpt-6-nova", brainModel: "claude-opus-5-5" })),
+      requestPath: s.request(baseRequest("claude", { model: "gpt-6-nova", brainModel: "claude-opus-5-6" })),
       env: { ...s.env, FAKE_NO_CATALOG: "1", FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }) },
       authPaths: s.authPaths,
     });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     assert.ok((out.summary.limitations as string[]).some((l) => /catálogo do codex desatualizado/.test(l)));
     const t = new Store(s.root).findTask(String(out.summary.taskId));
-    assert.equal(t?.brainModel, "claude-opus-5-5", "o modelo do cérebro fica registrado na task");
+    assert.equal(t?.brainModel, "claude-opus-5-6", "o modelo do cérebro fica registrado na task");
   });
 
   it("dentro do sandbox do Codex pula o app-server; fora dele o catálogo é refeito pela fonte estável na hora", async () => {

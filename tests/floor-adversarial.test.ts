@@ -100,7 +100,7 @@ it("rodada 2 achado 4: retomada deep refaz confirmação e não usa catálogo st
 
 for (const provider of ["claude", "codex"] as const) it(`rodada 2 achado 5: modelo nativo inferior no ${provider} falha sem integrar ou escalar`, async () => {
   s = makeSandbox({ routing: { adaptive: { maxAttempts: 3 } }, limits: { maxDelegationsPerRun: 5 } });
-  const model = provider === "claude" ? "claude-opus-5-5" : "gpt-6-astra";
+  const model = provider === "claude" ? "claude-opus-5-6" : "gpt-6-astra";
   const native = provider === "claude" ? "claude-haiku-4-5-20251001" : "gpt-6-luna";
   const out = await run(req({ brain: provider === "claude" ? "codex" : "claude", executor: provider, model, isolation: "worktree" }), {
     FAKE_CLAUDE_REPORTED_MODEL: native, FAKE_ROLLOUT_MODEL: native,
@@ -114,7 +114,7 @@ for (const provider of ["claude", "codex"] as const) it(`rodada 2 achado 5: mode
 
 it("rodada 2 achado 5: Claude init inferior é interrompido cedo", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5" }), {
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6" }), {
     FAKE_CLAUDE_REPORTED_MODEL: "claude-haiku-4-5-20251001", FAKE_CLAUDE_INIT_DELAY_MS: "4000",
     FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
@@ -132,14 +132,14 @@ for (const fake of [{ FAKE_NO_ROLLOUT: "1" }, { FAKE_ROLLOUT_MODEL: "gpt-future-
 });
 
 it("rodada 9 achado 1: variante paga [1m] informada pelo cliente não passa como o modelo pedido", async () => {
-  s = makeSandbox({ routing: { include: ["claude:claude-opus-5-5"] }, billing: { acknowledgeUnverifiableExtraUsage: { claude: true } } });
+  s = makeSandbox({ routing: { include: ["claude:claude-opus-5-6"] }, billing: { acknowledgeUnverifiableExtraUsage: { claude: true } } });
   // Catálogo com Opus normal e Opus[1m] (variante com créditos), como na reprodução do review.
   const c = cache();
-  const opus = c.providers.claude.models.find((m) => m.id === "claude-opus-5-5")!;
-  c.providers.claude.models.push({ ...opus, id: "claude-opus-5-5[1m]", displayName: "Opus (1M context)", description: "Draws from usage credits · $4/$20 per Mtok", vendorRecommended: false });
+  const opus = c.providers.claude.models.find((m) => m.id === "claude-opus-5-6")!;
+  c.providers.claude.models.push({ ...opus, id: "claude-opus-5-6[1m]", displayName: "Opus (1M context)", description: "Draws from usage credits · $4/$20 per Mtok", vendorRecommended: false });
   save(c);
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5[1m]",
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6[1m]",
     FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
@@ -162,19 +162,19 @@ it("rodada 9 achado 2: execução no próprio modelo do cérebro falha mesmo qua
 it("rodada 10 achado 1: uso final em outro modelo não passa só porque o init informou o modelo certo", async () => {
   s = makeSandbox();
   const write = JSON.stringify({ "src/app.ts": "export const app = 2;\n" });
-  const swapped = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-sonnet-5-5": { outputTokens: 900 } }), FAKE_WRITE: write,
+  const swapped = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-sonnet-5-5": { outputTokens: 900 } }), FAKE_WRITE: write,
   });
   assert.equal(swapped.summary.state, "failed", JSON.stringify(swapped.summary));
   assert.match(String(swapped.summary.outcome), /uso registrado/);
-  const paid = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-5": {}, "claude-fable-5-1[1m]": { costUSD: 1 } }), FAKE_WRITE: write,
+  const paid = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-6": {}, "claude-fable-5-1[1m]": { costUSD: 1 } }), FAKE_WRITE: write,
   });
   assert.equal(paid.summary.state, "failed", JSON.stringify(paid.summary));
   assert.match(String(paid.summary.outcome), /créditos extras/);
   // Uso auxiliar legítimo do próprio cliente (Haiku) junto do modelo principal não reprova a entrega.
-  const aux = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-5": {}, "claude-haiku-4-5-20251001": {} }), FAKE_WRITE: write,
+  const aux = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-6": {}, "claude-haiku-4-5-20251001": {} }), FAKE_WRITE: write,
   });
   assert.equal(aux.summary.state, "succeeded", JSON.stringify(aux.summary));
 });
@@ -203,11 +203,11 @@ it("rodada 11: identidade de modelo única — alias de família, sufixo de data
   const { sameModelIdentity, findModel, modelKey } = await import("../src/adapters/catalog.js");
   const c = cache();
   // Sufixo de data é o mesmo modelo, nos dois sentidos, e encontra os metadados do catálogo.
-  assert.equal(modelKey("claude-opus-5-5-20260901"), "claude-opus-5-5");
-  assert.equal(findModel(c, "claude", "claude-opus-5-5-20260901")?.id, "claude-opus-5-5");
+  assert.equal(modelKey("claude-opus-5-6-20260901"), "claude-opus-5-6");
+  assert.equal(findModel(c, "claude", "claude-opus-5-6-20260901")?.id, "claude-opus-5-6");
   assert.equal(findModel(c, "claude", "claude-haiku-4-5")?.id, "claude-haiku-4-5-20251001");
-  assert.ok(sameModelIdentity(c, "claude", "claude-opus-5-5-20260901", "claude-opus-5-5"));
-  assert.ok(sameModelIdentity(null, "claude", "claude-opus-5-5", "claude-opus-5-5-20260901"));
+  assert.ok(sameModelIdentity(c, "claude", "claude-opus-5-6-20260901", "claude-opus-5-6"));
+  assert.ok(sameModelIdentity(null, "claude", "claude-opus-5-6", "claude-opus-5-6-20260901"));
   // Variante paga nunca é o modelo base, em nenhum modo.
   for (const mode of ["strict", "loose"] as const) {
     assert.ok(!sameModelIdentity(c, "claude", "claude-sonnet-5-5", "claude-sonnet-5-5[1m]", mode));
@@ -218,9 +218,9 @@ it("rodada 11: identidade de modelo única — alias de família, sufixo de data
   assert.ok(sameModelIdentity(null, "claude", "sonnet", "claude-sonnet-5-5", "loose"));
   // Alias resolvido pelo catálogo compara pelo ID resolvido: 'opus' → 5-5 não casa com Opus 4-6.
   const withAlias = cache();
-  withAlias.providers.claude.models.find((m) => m.id === "claude-opus-5-5")!.aliases = ["opus"];
+  withAlias.providers.claude.models.find((m) => m.id === "claude-opus-5-6")!.aliases = ["opus"];
   assert.ok(!sameModelIdentity(withAlias, "claude", "opus", "claude-opus-4-6", "loose"));
-  assert.ok(sameModelIdentity(withAlias, "claude", "opus", "claude-opus-5-5-20260901", "loose"));
+  assert.ok(sameModelIdentity(withAlias, "claude", "opus", "claude-opus-5-6-20260901", "loose"));
 });
 
 it("rodada 11 achado 1: alias não resolvido não autoriza variante paga", async () => {
@@ -238,8 +238,8 @@ it("rodada 11 achado 1: alias não resolvido não autoriza variante paga", async
 
 it("rodada 11 achado 2: cérebro com sufixo de data ainda é reconhecido como o próprio cérebro", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "claude", brainModel: "claude-opus-5-5-20260901", executor: "claude", risk: "medium", model: "claude-sonnet-5-5", effort: "high", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
+  const out = await run(req({ brain: "claude", brainModel: "claude-opus-5-6-20260901", executor: "claude", risk: "medium", model: "claude-sonnet-5-5", effort: "high", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
   assert.equal(applyTask(s.root, String(out.summary.taskId)).ok, false);
@@ -248,7 +248,7 @@ it("rodada 11 achado 2: cérebro com sufixo de data ainda é reconhecido como o 
 it("rodada 11 achado 3: troca nativa para modelo deep com esforço medium é reprovada", async () => {
   s = makeSandbox();
   const out = await run(req({ brain: "codex", executor: "claude", risk: "medium", model: "claude-sonnet-5-5", effort: "medium", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
   assert.match(String(out.summary.outcome), /esforço|effort/);
@@ -258,8 +258,8 @@ it("auditoria: pedido [1m] autorizado passa quando o cliente registra o nome ser
   const { reportedMatchesRequested } = await import("../src/adapters/catalog.js");
   const c = cache();
   assert.ok(reportedMatchesRequested(c, "claude", "claude-fable-5-1[1m]", "claude-fable-5-1"), "relatório pode omitir [1m]");
-  assert.ok(!reportedMatchesRequested(c, "claude", "claude-opus-5-5", "claude-opus-5-5[1m]"), "relatório nunca acrescenta [1m]");
-  assert.ok(!reportedMatchesRequested(c, "claude", "claude-fable-5-1[1m]", "claude-opus-5-5"), "outro modelo não casa");
+  assert.ok(!reportedMatchesRequested(c, "claude", "claude-opus-5-6", "claude-opus-5-6[1m]"), "relatório nunca acrescenta [1m]");
+  assert.ok(!reportedMatchesRequested(c, "claude", "claude-fable-5-1[1m]", "claude-opus-5-6"), "outro modelo não casa");
   s = makeSandbox({ routing: { include: ["claude:claude-fable-5-1[1m]"] }, billing: { acknowledgeUnverifiableExtraUsage: { claude: true } } });
   const write = JSON.stringify({ "src/app.ts": "export const app = 2;\n" });
   const ok = await run(req({ brain: "codex", executor: "claude", model: "claude-fable-5-1[1m]", isolation: "worktree" }), {
@@ -274,17 +274,17 @@ it("auditoria: pedido [1m] autorizado passa quando o cliente registra o nome ser
 
 it("auditoria: uso registrado na variante [1m] de um pedido base continua reprovado", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-5", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-5[1m]": { costUSD: 1 } }), FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_REPORTED_MODEL: "claude-opus-5-6", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-6[1m]": { costUSD: 1 } }), FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
 });
 
 it("rodada 12: fallback da CLI no meio do turno para modelo abaixo do piso reprova a entrega", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
     FAKE_CLAUDE_FALLBACK: "claude-sonnet-5-5",
-    FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-5": {}, "claude-sonnet-5-5": {} }),
+    FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-6": {}, "claude-sonnet-5-5": {} }),
     FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
@@ -295,8 +295,8 @@ it("rodada 12: fallback da CLI no meio do turno para modelo abaixo do piso repro
 
 it("rodada 12: fluxo principal em Opus com Haiku auxiliar no uso continua aprovado", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
-    FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-5": { outputTokens: 900 }, "claude-haiku-4-5-20251001": { outputTokens: 20 } }),
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
+    FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-opus-5-6": { outputTokens: 900 }, "claude-haiku-4-5-20251001": { outputTokens: 20 } }),
     FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
   assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
@@ -304,7 +304,7 @@ it("rodada 12: fluxo principal em Opus com Haiku auxiliar no uso continua aprova
 
 it("rodada 12: resposta do assistente em um modelo sem uso registrado nele é contraditória e reprova", async () => {
   s = makeSandbox();
-  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-5", isolation: "worktree" }), {
+  const out = await run(req({ brain: "codex", executor: "claude", model: "claude-opus-5-6", isolation: "worktree" }), {
     FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-sonnet-5-5": {} }),
     FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }),
   });
@@ -316,9 +316,9 @@ it("rodada 13: variante [1m] do modelo do cérebro continua sendo o próprio cé
   const { sameBaseModel } = await import("../src/adapters/catalog.js");
   const c = cache();
   assert.ok(sameBaseModel(c, "claude", "claude-fable-5-1[1m]", "claude-fable-5-1"));
-  assert.ok(sameBaseModel(c, "claude", "claude-opus-5-5-20260901", "claude-opus-5-5"));
-  assert.ok(sameBaseModel(null, "claude", "opus", "claude-opus-5-5[1m]"));
-  assert.ok(!sameBaseModel(c, "claude", "claude-opus-5-5", "claude-sonnet-5-5"));
+  assert.ok(sameBaseModel(c, "claude", "claude-opus-5-6-20260901", "claude-opus-5-6"));
+  assert.ok(sameBaseModel(null, "claude", "opus", "claude-opus-5-6[1m]"));
+  assert.ok(!sameBaseModel(c, "claude", "claude-opus-5-6", "claude-sonnet-5-5"));
   s = makeSandbox({ routing: { include: ["claude:claude-fable-5-1[1m]"] }, billing: { acknowledgeUnverifiableExtraUsage: { claude: true } } });
   const out = await run(req({ brain: "claude", brainModel: "claude-fable-5-1", executor: "claude", model: "claude-fable-5-1[1m]", effort: "high", isolation: "worktree" }), {
     FAKE_CLAUDE_REPORTED_MODEL: "claude-fable-5-1[1m]", FAKE_CLAUDE_MODEL_USAGE: JSON.stringify({ "claude-fable-5-1": {} }),

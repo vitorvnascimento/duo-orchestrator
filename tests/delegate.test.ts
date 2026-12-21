@@ -64,7 +64,7 @@ describe("fallback adaptativo de cota (I4)", () => {
     FAKE_CLAUDE_RATE_LIMIT: JSON.stringify({ status: "rejected", resetsAt: Math.floor(Date.parse(reset) / 1000), rateLimitType: "five_hour" }) };
   for (const brain of ["claude", "codex"] as const) it(`${brain === "codex" ? "Claude → Codex" : "Codex → Claude"}: mesmo nível, gates e worktree nova`, async () => {
     const s = setup();
-    const out = await run(s, adaptiveRequest(brain, { brainModel: brain === "codex" ? "gpt-6-astra" : "claude-opus-5-5", complexity: "standard", isolation: "worktree" }),
+    const out = await run(s, adaptiveRequest(brain, { brainModel: brain === "codex" ? "gpt-6-astra" : "claude-opus-5-6", complexity: "standard", isolation: "worktree" }),
       { ...quotaEnv, FAKE_WRITE_BY_ATTEMPT: JSON.stringify({ 2: JSON.parse(APP_EDIT) }) });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     const t = task(s, out.summary.taskId), first = task(s, t.selection?.attemptOf);
@@ -171,7 +171,7 @@ describe("fallback adaptativo de cota (I4)", () => {
   });
   it("cota só de modelo: tenta outro modelo do mesmo fornecedor primeiro", async () => {
     const s = setup();
-    const out = await run(s, adaptiveRequest("claude", { model: "gpt-6.1-sol", brainModel: "claude-opus-5-5", complexity: "standard", acceptance: okAcceptance }),
+    const out = await run(s, adaptiveRequest("claude", { model: "gpt-6.1-sol", brainModel: "claude-opus-5-6", complexity: "standard", acceptance: okAcceptance }),
       { ...quotaEnv, FAKE_QUOTA_AFTER_EXEC: JSON.stringify({ ordinaryUsageAllowed: true, rateLimitsByLimitId: { sol: { normalModelSlug: "gpt-6.1-sol", primary: { usedPercent: 100, resetsAt: Math.floor(Date.parse(reset) / 1000) } } } }) });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     const t = task(s, out.summary.taskId);
@@ -180,7 +180,7 @@ describe("fallback adaptativo de cota (I4)", () => {
     assert.equal(quotaStates(new Store(s.root)).codex?.resetsAt, new Date(Math.floor(Date.parse(reset) / 1000) * 1000).toISOString());
   });
   it("só resta nível inferior: blocked identifica conta/reset e preserva task", async () => {
-    const s = setup({ routing: { include: ["claude:claude-opus-5-5", "codex:gpt-6-luna"] } });
+    const s = setup({ routing: { include: ["claude:claude-opus-5-6", "codex:gpt-6-luna"] } });
     const out = await run(s, adaptiveRequest("codex", { complexity: "deep", acceptance: okAcceptance }), quotaEnv);
     assert.equal(out.summary.state, "blocked"); assert.equal(s.execCalls().length, 1);
     assert.match(String(out.summary.outcome), /claude.*esgotada até .*nenhum modelo equivalente.*deep/);
@@ -467,7 +467,7 @@ describe("seleção e escalada adaptativas", () => {
   });
   it("mesmo fornecedor permite seleção de outro modelo e protege o cérebro", async () => {
     const s = setup();
-    const out = await run(s, adaptiveRequest("claude", { executor: "claude", brainModel: "claude-opus-5-5" }), { ...adaptiveEnv, FAKE_WRITE: APP_EDIT });
+    const out = await run(s, adaptiveRequest("claude", { executor: "claude", brainModel: "claude-opus-5-6" }), { ...adaptiveEnv, FAKE_WRITE: APP_EDIT });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     assert.equal(s.execCalls()[0]!.model, "claude-haiku-4-5-20251001");
   });
@@ -573,12 +573,12 @@ describe("direções de delegação e cérebro explícito", () => {
 
   it("Codex cérebro → Claude executor: sucesso, modelo informado e thinking não persistido", async () => {
     const s = setup();
-    const out = await run(s, baseRequest("codex", { model: "claude-opus-5-5" }), { FAKE_SCENARIO: "success", FAKE_WRITE: APP_EDIT });
+    const out = await run(s, baseRequest("codex", { model: "claude-opus-5-6" }), { FAKE_SCENARIO: "success", FAKE_WRITE: APP_EDIT });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     const t = task(s, out.summary.taskId);
     assert.equal(t.executor, "claude");
-    assert.equal(t.model.requested, "claude-opus-5-5");
-    assert.equal(t.model.reported, "claude-opus-5-5");
+    assert.equal(t.model.requested, "claude-opus-5-6");
+    assert.equal(t.model.reported, "claude-opus-5-6");
     assert.equal(t.metrics?.native.usage?.cache_read_input_tokens, 800);
     assert.ok(!readFileSync(join(t.artifactsDir, "events.jsonl"), "utf8").includes("segredo do raciocínio"));
     const call = s.execCalls()[0] as { args: string[] };
@@ -1155,14 +1155,14 @@ describe("worktree e base desatualizada", () => {
   });
 });
 
-describe("modelo do executor Claude (preferência Opus 5.5)", () => {
-  it("usa claude-opus-5-5 por padrão e registra o modelo efetivo", async () => {
+describe("modelo do executor Claude (preferência Opus 5.6)", () => {
+  it("usa claude-opus-5-6 por padrão e registra o modelo efetivo", async () => {
     const s = setup();
     const out = await run(s, baseRequest("codex"), { FAKE_WRITE: APP_EDIT });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     const call = s.execCalls()[0] as { args: string[] };
-    assert.equal(call.args[call.args.indexOf("--model") + 1], "claude-opus-5-5");
-    assert.deepEqual(out.summary.model, { requested: "claude-opus-5-5", reported: "claude-opus-5-5", reportedSource: "native" });
+    assert.equal(call.args[call.args.indexOf("--model") + 1], "claude-opus-5-6");
+    assert.deepEqual(out.summary.model, { requested: "claude-opus-5-6", reported: "claude-opus-5-6", reportedSource: "native" });
   });
 
   it("CLI antiga demais para o modelo → failed com instrução de atualizar (envelope real, exit 0)", async () => {
@@ -1175,7 +1175,7 @@ describe("modelo do executor Claude (preferência Opus 5.5)", () => {
   it("modelo efetivo diferente do pedido vira alerta explícito", async () => {
     const s = setup();
     const out = await run(s, baseRequest("codex"), { FAKE_SCENARIO: "model-fallback", FAKE_WRITE: APP_EDIT });
-    assert.ok((out.summary.limitations as string[]).some((l) => l.includes("modelo solicitado claude-opus-5-5, mas o cliente informou claude-opus-4-7")));
+    assert.ok((out.summary.limitations as string[]).some((l) => l.includes("modelo solicitado claude-opus-5-6, mas o cliente informou claude-opus-4-7")));
   });
 });
 
@@ -1219,7 +1219,7 @@ describe("catálogo das contas, mesmo fornecedor e arte", () => {
 
   it("delegar ao MESMO fornecedor com outro modelo funciona (ex.: cérebro Claude → Claude Sonnet 5)", async () => {
     const s = setup();
-    const out = await run(s, baseRequest("claude", { executor: "claude", model: "claude-sonnet-5", brainModel: "claude-opus-5-5" }), { FAKE_WRITE: APP_EDIT });
+    const out = await run(s, baseRequest("claude", { executor: "claude", model: "claude-sonnet-5", brainModel: "claude-opus-5-6" }), { FAKE_WRITE: APP_EDIT });
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
     const call = s.execCalls()[0] as { args: string[] };
     assert.equal(call.args[call.args.indexOf("--model") + 1], "claude-sonnet-5");

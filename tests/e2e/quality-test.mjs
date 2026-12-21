@@ -131,7 +131,7 @@ function duo(repo, args) {
 
 function delegate(repo, req, name = "req") {
   const file = join(repo, ".duo", `${name}.json`);
-  writeFileSync(file, JSON.stringify({ version: 1, brain: "claude", brainModel: "claude-opus-5-5", executor: "codex", risk: "low", reason: "clear_benefit", rationale: "teste de qualidade da integração", ...req }, null, 2));
+  writeFileSync(file, JSON.stringify({ version: 1, brain: "claude", brainModel: "claude-opus-5-6", executor: "codex", risk: "low", reason: "clear_benefit", rationale: "teste de qualidade da integração", ...req }, null, 2));
   const { exit, out } = duo(repo, ["delegate", "--request", file]);
   const task = out?.taskFile && existsSync(out.taskFile) ? JSON.parse(readFileSync(out.taskFile, "utf8")) : null;
   return { exit, out, task };
@@ -374,7 +374,7 @@ const CRITERIA = {
       brain: "codex",
       brainModel: "gpt-6-astra",
       executor: "claude",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       kind: "implement",
       objective: "Corrigir triplo(n) em src/triplo.js para retornar n * 3 (tests/triplo.test.js define o comportamento).",
       scope: { allowedPaths: ["src/triplo.js"] },
@@ -384,10 +384,10 @@ const CRITERIA = {
     const msgIds = [...new Set([...events.matchAll(/"id":"(msg_[A-Za-z0-9]+)"/g)].map((m) => m[1]))];
     return {
       points: POINTS.Q5,
-      title: "Sentido inverso: Codex cérebro → Claude Opus 5.5 executor",
+      title: "Sentido inverso: Codex cérebro → Claude Opus 5.6 executor",
       checks: [
         check("ponte: succeeded com aceite aprovado", out?.state === "succeeded" && out?.acceptance?.every((a) => a.passed), out?.outcome),
-        check("modelo efetivo claude-opus-5-5 informado nativamente pelo Claude", task?.model?.reported === "claude-opus-5-5" && task?.model?.reportedSource === "native", task?.model),
+        check("modelo efetivo claude-opus-5-6 informado nativamente pelo Claude", task?.model?.reported === "claude-opus-5-6" && task?.model?.reportedSource === "native", task?.model),
         check("IDs de mensagem emitidos pela Anthropic (msg_…) no stream", msgIds.length > 0, msgIds.slice(0, 3)),
         check("independente: npm test passa", npmTest(repo) === 0),
       ],
@@ -426,10 +426,10 @@ const CRITERIA = {
     const prompt =
       "/duo-delegate Tarefa com duas partes: (1) criar src/greet.mjs exportando greet(name) que retorna `Olá, ${name}!` (critério: node check.mjs passa); " +
       "(2) criar uma ilustração quadrada estilo flat de um robô simpático acenando, salva em assets/hero.png. " +
-      "Use Opus 5.5 (claude-opus-5-5) para o desenvolvimento e GPT-6-Astra (gpt-6-astra) para a arte. Siga a skill. " +
+      "Use Opus 5.6 (claude-opus-5-6) para o desenvolvimento e GPT-6-Astra (gpt-6-astra) para a arte. Siga a skill. " +
       "As duas partes são de baixo risco; informe risk=low nos pedidos à ponte e preserve os modelos explícitos. " +
       "Ao final responda em uma linha: quem fez cada parte, com qual modelo, e os taskIds.";
-    const r = spawnSync("claude", [...userHookArgs, "-p", prompt, "--output-format", "json", "--model", "claude-opus-5-5", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(node *),Bash(duo *)"], { cwd: repo, env: cleanEnv(), encoding: "utf8", timeout: 14 * 60_000 });
+    const r = spawnSync("claude", [...userHookArgs, "-p", prompt, "--output-format", "json", "--model", "claude-opus-5-6", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(node *),Bash(duo *)"], { cwd: repo, env: cleanEnv(), encoding: "utf8", timeout: 14 * 60_000 });
     let brain = null;
     try {
       brain = JSON.parse(r.stdout);
@@ -445,7 +445,7 @@ const CRITERIA = {
       points: POINTS.Q7,
       title: "Fluxo completo pela skill: Claude cérebro faz o código e delega a arte ao GPT",
       checks: [
-        check("sessão do cérebro (Opus 5.5) terminou sem erro", r.status === 0 && brain?.is_error === false, (brain?.result ?? r.stderr ?? "").slice(0, 200)),
+        check("sessão do cérebro (Opus 5.6) terminou sem erro", r.status === 0 && brain?.is_error === false, (brain?.result ?? r.stderr ?? "").slice(0, 200)),
         check("arte delegada ao Codex e verificada pela ponte", Boolean(art), tasks.map((t) => `${t.executor}/${t.model?.requested}:${t.kind}:${t.state}`)),
         check("rollout da arte: gpt-6-astra via openai + ferramenta de imagem", ro?.model === "gpt-6-astra" && okProvider(ro?.provider) && ro?.usedImageTool, ro && { model: ro.model, tool: ro.usedImageTool }),
         check("SHA-256 de assets/hero.png = imagem gerada pelo Codex", existsSync(asset) && gen.some((g) => g.sha === sha256(asset))),
@@ -641,7 +641,7 @@ const CRITERIA = {
     const catalog = duo(repo, ["models", "--refresh", "--json"]);
     const saved = readJson(join(repo, ".duo", "models.json"));
     const checks = [check("models --refresh --json concluiu", catalog.exit === 0 && saved, catalog.stderr)];
-    for (const [provider, id, tier] of [["claude", "claude-sonnet-5-5", "standard"], ["codex", "gpt-6.1-sol", "standard"], ["codex", "gpt-6-astra", "deep"], ["claude", "claude-opus-5-5", "deep"]]) {
+    for (const [provider, id, tier] of [["claude", "claude-sonnet-5-6", "standard"], ["codex", "gpt-6.1-sol", "standard"], ["codex", "gpt-6-astra", "deep"], ["claude", "claude-opus-5-6", "deep"]]) {
       const pc = catalog.out?.providers?.[provider];
       const model = pc?.models?.find((m) => m.id === id);
       checks.push(check(`descoberta atual: ${id} é ${tier}`, pc?.ok && !pc.stale && model?.source === "discovered" && model.tier === tier && !model.presumed && saved?.providers?.[provider]?.models?.some((m) => m.id === id), model));
@@ -714,7 +714,7 @@ const CRITERIA = {
     const runId = seed.out?.runId;
     const reqFile = (name, req) => {
       const file = join(repo, ".duo", `${name}.json`);
-      writeFileSync(file, JSON.stringify({ version: 1, brain: "claude", brainModel: "claude-opus-5-5", executor: "codex", risk: "low", reason: "clear_benefit", rationale: "teste de qualidade: paralelismo", isolation: "worktree", runId, taskKey: name, ...req }, null, 2));
+      writeFileSync(file, JSON.stringify({ version: 1, brain: "claude", brainModel: "claude-opus-5-6", executor: "codex", risk: "low", reason: "clear_benefit", rationale: "teste de qualidade: paralelismo", isolation: "worktree", runId, taskKey: name, ...req }, null, 2));
       return file;
     };
     const jobs = parts.map((x) => duoAsync(repo, ["delegate", "--request", reqFile(`par-${x}`, {
