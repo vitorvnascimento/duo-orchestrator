@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 const SCRIPT = fileURLToPath(new URL("../../mods/codex-ativos/hooks/ativos.mjs", import.meta.url));
 
 // O pid deste teste está vivo; só a hora do registro diz se o job/vaga é dele ou de um processo antigo que morreu.
-it("codex-ativos descarta job e vaga cujo pid vivo é de um processo mais novo que o registro", { skip: process.platform === "win32" }, () => {
+it("codex-ativos descarta job e vaga cujo pid vivo é de um processo mais novo que o registro", { skip: process.platform === "win32" }, (t) => {
+  const probe = spawnSync("/bin/ps", ["-p", String(process.pid), "-o", "lstart="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC0" } });
+  if (probe.error || probe.status !== 0) { t.skip(`ps indisponível: ${(probe.error as NodeJS.ErrnoException | undefined)?.code ?? probe.status}`); return; }
   const root = mkdtempSync(join(tmpdir(), "duo-ativos-"));
   try {
     const agora = new Date().toISOString(), antigo = "2020-01-01T00:00:00.000Z";
@@ -20,8 +22,10 @@ it("codex-ativos descarta job e vaga cujo pid vivo é de um processo mais novo q
     mkdirSync(join(root, "proj/.duo/locks"), { recursive: true });
     writeFileSync(join(root, "proj/.duo/locks/slot-1.json"), slot("task-viva", agora));
     writeFileSync(join(root, "proj/.duo/locks/slot-2.json"), slot("task-zumbi", antigo));
+    // Ponte com pid reaproveitado, mas o executor registrado segue vivo: a vaga continua ativa.
+    writeFileSync(join(root, "proj/.duo/locks/slot-3.json"), JSON.stringify({ ...JSON.parse(slot("task-filho-vivo", antigo)), childPid: process.pid }));
     const r = spawnSync(process.execPath, [SCRIPT, join(root, "proj")], { encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: join(root, "data") } });
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual((JSON.parse(r.stdout) as { id: string }[]).map((a) => a.id).sort(), ["review-vivo", "task-viva"]);
+    assert.deepEqual((JSON.parse(r.stdout) as { id: string }[]).map((a) => a.id).sort(), ["review-vivo", "task-filho-vivo", "task-viva"]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -18,6 +18,7 @@ import { redact } from "../redact.js";
 import { readJson, type Store, updateJsonLocked, writeJsonAtomic } from "../state/store.js";
 import { parseCodexQuota, quotaStates, saveQuota, type QuotaState } from "../orchestration/quota.js";
 import { parseVersion } from "./capabilities.js";
+import { currentVersion } from "../update.js";
 import { GEMINI_IMAGE_VERIFIED, isImageVerifiedAgy, type VerifiedAgy } from "./gemini.js";
 import { extraUsage, tierOf } from "./tiers.js";
 import { runQuick } from "./process.js";
@@ -83,7 +84,7 @@ const DEGRADED_TTL_MS = 60 * 60 * 1000;
 /** Último catálogo bom é aceito por até 30 dias; depois disso, só routing.candidates. */
 const MAX_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const LEGACY = /\b(older|legacy|deprecated)\b/i;
-const CLIENT_INFO = { name: "duo-orchestrator", title: "Duo Orchestrator by Fusic", version: "0.7.3" };
+const CLIENT_INFO = { name: "duo-orchestrator", title: "Duo Orchestrator by Fusic", version: currentVersion() };
 
 /**
  * Processo rodando dentro do sandbox do Codex (ex.: `duo recommend` chamado pelo cérebro Codex).
