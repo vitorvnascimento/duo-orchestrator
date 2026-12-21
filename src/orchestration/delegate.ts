@@ -1763,7 +1763,7 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
   const deniedTouched = changed.filter((x) => isDenied(x, cfg.scope.deny) !== null);
   const images =
     task.kind === "asset" || task.needs.includes("image_generation")
-      ? changed.filter((x) => inScope(x, entries)).flatMap((rel) => {
+      ? changed.filter((x) => mayWrite(x, entries)).flatMap((rel) => {
           const info = imageInfo(join(execCwd, ...rel.split("/")));
           return info ? [{ path: rel, ...info }] : [];
         })

@@ -1039,7 +1039,14 @@ if (want("G5")) {
   else if (geminiRuns === 0) record("G5", "inconclusive", { note: "nenhuma execução nativa do Gemini observada nesta bateria" });
   else {
     const keys = new Set([...Object.keys(ownerBefore), ...Object.keys(after)]);
-    const diff = [...keys].filter((k) => ownerBefore[k] !== after[k]);
+    // ~/.gemini/codenotch-bridge é a pasta de dados do language_server do Codenotch (--app_data_dir codenotch-bridge),
+    // que grava nela o tempo todo. O agy do duo roda num HOME privado e, se vazasse para o perfil real, gravaria na pasta
+    // dele (antigravity-cli), nunca nesta: ignorá-la não esconde vazamento do duo. Vai contada na evidência.
+    const foreignDir = join(homedir(), ".gemini", "codenotch-bridge");
+    const foreign = (k) => k === foreignDir || k.startsWith(foreignDir + (IS_WIN ? "\\" : "/"));
+    const changedAll = [...keys].filter((k) => ownerBefore[k] !== after[k]);
+    const foreignChanged = changedAll.filter(foreign).length;
+    const diff = changedAll.filter((k) => !foreign(k));
     // Outro programa da máquina (ex.: monitor de cota rodando "agy -p /usage") também escreve no perfil real. Cada
     // lançamento completo do agy grava um log com workspaceDirs: lançamento do duo teria a pasta da bateria ou do
     // estado privado ali. Log sem workspaceDirs, ou com pasta nossa, é falha; todos de fora = rodada inconclusiva.
@@ -1067,7 +1074,7 @@ if (want("G5")) {
     const firstLaunch = (k) => (k === gemRoot && ownerBefore[k] === "absent") || (k === join(gemRoot, "antigravity-cli") && ownerBefore[k] === undefined && after[k] === "dir");
     const runTrace = (k) => firstLaunch(k) || /[\\/]\.gemini[\\/]antigravity-cli[\\/](log([\\/]|$)|cli\.log$|cache([\\/]|$))/.test(k);
     const external = logs.length > 0 && logs.every((l) => l.workspaces > 0 && !l.ambiguous && !l.ours) && diff.every(runTrace);
-    if (diff.length === 0) record("G5", "pass", { runs: geminiRuns, entries: keys.size });
+    if (diff.length === 0) record("G5", "pass", { runs: geminiRuns, entries: keys.size, ...(foreignChanged ? { codenotchBridgeChangedIgnored: foreignChanged } : {}) });
     else if (external) record("G5", "inconclusive", { note: "outro programa rodou o agy no perfil real durante a rodada; feche-o e rode de novo", runs: geminiRuns, changed: diff.slice(0, 10), logs });
     else record("G5", "fail", { runs: geminiRuns, entries: keys.size, changed: diff.slice(0, 10), logs });
   }
