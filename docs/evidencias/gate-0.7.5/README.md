@@ -11,4 +11,12 @@ Claude Code 2.1.354, Codex CLI 0.179.0, `agy` 1.6.1. Paths are sanitized (`/User
 | `gemini-results-macos-combined.json` | full run with those two retests: 23/23 (input of Q8) |
 | `quality-macos-a.json` to `quality-macos-e.json` | quality test, 100/100 in parts: a = Q1-Q5 (40/40), b = Q6, Q7, Q11, Q12 (28/28), c = Q13-Q15 (18/18), d = Q8, Q10 (11/11), e = Q9, the offline suite (3/3) |
 
-Windows was not retested for 0.7.5; its last gate is `docs/evidencias/gate-0.7.4/`.
+## Windows (after the release)
+
+Offline suite only; the real E2E and Gemini batteries were not rerun on Windows (last run: `docs/evidencias/gate-0.7.4/`).
+
+| File | What it shows |
+|---|---|
+| `windows-0.7.5.md` | release commit `bc40e5a`: 1301 pass, 2 fail (`EPERM` while deleting the temporary folder in `catalog.test`), 188 skipped |
+| `windows-0.7.5-faee373.md` | cleanup fix: no `EPERM` in 10 runs of `catalog.test`; 1 run failed for another reason (500 ms limit too short on a loaded PC) |
+| `windows-0.7.5-394b8b2.md` | limit fix: `catalog.test` 10 of 10; full suite 1492 tests, 1303 pass, 0 fail, 188 skipped, 1 todo |

@@ -161,10 +161,10 @@ These steps run in order, inside a project that is a Git repository.
 
 ## Tested
 
-v0.7.5 was tested on macOS on December 21, 2026 with Claude Code 2.1.354, Codex CLI 0.179.0 and `agy` 1.6.1. Windows was last tested with v0.7.4.
+v0.7.5 was tested on macOS on December 21, 2026 with Claude Code 2.1.354, Codex CLI 0.179.0 and `agy` 1.6.1. On Windows, the offline suite ran on December 22, 2026 with the same product code and CLI versions; the Gemini checks were last run there with v0.7.4.
 
 - macOS: 1547 offline tests with 0 failures, 17 of 17 real end-to-end delegations, 23 of 23 Gemini checks on `agy` 1.6.1 counting two same-day retests, and a 100/100 quality score. Opus 5.6 and Sonnet 5.6 were confirmed as executors.
-- Windows (v0.7.4, December 20, 2026): 1490 offline tests with 0 failures (186 skipped) and 35 of 35 Gemini checks on `agy` 1.6.1.
+- Windows: 1492 offline tests with 0 failures (188 skipped). With v0.7.4, on December 20, 2026: 35 of 35 Gemini checks on `agy` 1.6.1.
 
 Evidence is in [docs/evidencias/](docs/evidencias/) and the history in [CHANGELOG.md](CHANGELOG.md).
 

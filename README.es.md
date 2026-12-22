@@ -161,10 +161,10 @@ Los pasos van en orden, dentro de un proyecto que sea un repositorio Git.
 
 ## Probado
 
-La v0.7.5 se probó en macOS el 21/12/2026 con Claude Code 2.1.354, Codex CLI 0.179.0 y `agy` 1.6.1. La última prueba en Windows fue la de la v0.7.4.
+La v0.7.5 se probó en macOS el 21/12/2026 con Claude Code 2.1.354, Codex CLI 0.179.0 y `agy` 1.6.1. En Windows, la suite sin conexión se ejecutó el 22/12/2026 con el mismo código del producto y las mismas versiones de las CLI; las comprobaciones de Gemini se ejecutaron allí por última vez con la v0.7.4.
 
 - macOS: 1547 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini en `agy` 1.6.1 contando dos repeticiones del mismo día y una nota de calidad de 100/100. Opus 5.6 y Sonnet 5.6 se confirmaron como ejecutores.
-- Windows (v0.7.4, 20/12/2026): 1490 pruebas sin conexión con 0 fallos (186 omitidas) y 35 de 35 comprobaciones de Gemini en `agy` 1.6.1.
+- Windows: 1492 pruebas sin conexión con 0 fallos (188 omitidas). Con la v0.7.4, el 20/12/2026: 35 de 35 comprobaciones de Gemini en `agy` 1.6.1.
 
 La evidencia está en [docs/evidencias/](docs/evidencias/) y el historial en [CHANGELOG.md](CHANGELOG.md).
 
