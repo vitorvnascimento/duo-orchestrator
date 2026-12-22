@@ -201,7 +201,9 @@ export type TreeState = {
   scopeFiles: string[];
 };
 
-const stateHash = (abs: string): string | null => hashPath(abs) ?? (lstatSync(abs, { throwIfNoEntry: false }) ? "unreadable" : null);
+/** Arquivo sem leitura conta como presente. Pasta não tem hash, salvo repositório aninhado (o Git o lista como "pasta/"). */
+const stateHash = (abs: string): string | null =>
+  hashPath(abs) ?? (/[\\/]$/.test(abs) && existsSync(abs) || lstatSync(abs, { throwIfNoEntry: false })?.isFile() ? "unreadable" : null);
 
 export function captureState(root: string, scopeRels: string[]): TreeState {
   // Só se delega e aplica dentro de um repositório: sem ele aqui, alguém removeu o .git no meio do caminho.

@@ -220,6 +220,13 @@ describe("estado do git", () => {
     assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
     assert.match(String(out.summary.outcome), /violação de escopo: .*src\/novo\//);
   });
+  it("pasta autorizada que ainda não existia não conta como arquivo alterado", () => {
+    s = makeSandbox();
+    const before = captureState(s.root, ["novos"]);
+    mkdirSync(join(s.root, "novos"));
+    writeFileSync(join(s.root, "novos", "a.txt"), "x");
+    assert.deepEqual(diffStates(s.root, before, ["novos"]).changed, ["novos/a.txt"]);
+  });
   it("índice ilegível: recusa com motivo, sem lançar, e diff que falha não parece completo", async () => {
     s = makeSandbox();
     writeFileSync(join(s.root, ".git", "index"), "corrompido");
