@@ -1816,8 +1816,9 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
         })
       : undefined;
   // Repositório aninhado ou submódulo: o Git não mostra os arquivos de dentro, que não podem ser conferidos; não passa.
-  const links = changed.length ? gitlinks(execCwd) : new Map<string, string>();
-  const outOfScope = readOnly ? changed : changed.filter((x) => (!mayWrite(x, entries) || x.endsWith("/") || links.has(x)) && !deniedTouched.includes(x));
+  const links = gitlinks(execCwd, changed);
+  const nested = (x: string) => x.endsWith("/") || links.has(x) || !!task.base?.hashes[x]?.startsWith("repo:"); // o último: submódulo removido
+  const outOfScope = readOnly ? changed : changed.filter((x) => (!mayWrite(x, entries) || nested(x)) && !deniedTouched.includes(x));
   const claimed = new Set([...(outcome.report?.filesChanged ?? []).map((p) => normalizeClaimed(execCwd, p)), ...placedByBridge]);
   const actual = new Set(changed);
   const claimsMismatch = [

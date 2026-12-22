@@ -1,10 +1,13 @@
 import { spawnSync } from "node:child_process";
 
+/** Exact toISOString() form: anything else is not evidence of when a process was registered. */
+export function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
+
 /** Only a start time definitely later than the reservation proves PID reuse. */
 export function startedAfterReservation(startedAt: string, processStartMs: number | null): boolean {
-  const reservation = Date.parse(startedAt);
-  return Number.isFinite(reservation) && new Date(reservation).toISOString() === startedAt &&
-    processStartMs !== null && Number.isFinite(processStartMs) && processStartMs > reservation;
+  return isTimestamp(startedAt) && processStartMs !== null && Number.isFinite(processStartMs) && processStartMs > Date.parse(startedAt);
 }
 
 /** macOS ps reports lstart with one-second precision. Unknown platforms/results stay conservative. */

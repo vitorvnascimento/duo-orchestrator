@@ -10,7 +10,7 @@ import { captureState, componentsAreReal, git, gitBin, gitEnv, gitFilterHit, pat
 import { redact } from "../redact.js";
 import { inScope, isDenied, mayWrite, validateScope } from "../permissions/scope.js";
 import { TRANSITIONS, canTransition, isTerminal, transition } from "../state/machine.js";
-import { processStartTime, startedAfterReservation } from "../state/process-identity.js";
+import { isTimestamp, processStartTime, startedAfterReservation } from "../state/process-identity.js";
 import { activeSlots, recoverSlotsLocked, withAdmission } from "../state/slots.js";
 import { present, removeWithRetry, Store } from "../state/store.js";
 import { driftNeedsSettling, driftOutstanding, executorMaybeAlive, finishDrift, recordChildExit, childSignalable } from "./drift-check.js";
@@ -111,7 +111,7 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
   // Marca de saída que não é booleana ("false") faria o PID valer como já encerrado: nunca sinalizado e apagado.
   const flag = (v: unknown) => v === undefined || typeof v === "boolean";
   const shaped = (t: Task | null, id: string) =>
-    t && t.taskId === id && t.runId === run.runId && Object.hasOwn(TRANSITIONS, t.state) && !!t.pids && typeof t.pids === "object" && pid(t.pids.bridge) && pid(t.pids.child) && flag(t.pids.childExited) && flag(t.pids.leaderExited) ? t : null;
+    t && t.taskId === id && t.runId === run.runId && Object.hasOwn(TRANSITIONS, t.state) && !!t.pids && typeof t.pids === "object" && pid(t.pids.bridge) && pid(t.pids.child) && flag(t.pids.childExited) && flag(t.pids.leaderExited) && (t.pids.childStartedAt === undefined || isTimestamp(t.pids.childStartedAt)) ? t : null;
   const load = (id: string): Task | null => {
     if (typeof id !== "string" || !/^task-[a-z0-9-]{6,64}$/.test(id)) { chainErrors.add(`id de task inválido no run: ${JSON.stringify(id)}`); return null; }
     try { return shaped(store.loadTask(run.runId, id), id); }
@@ -165,7 +165,7 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     // hora de registro não prova que o processo é desta task: nunca sinalizado, e o cancelamento sai incompleto.
     if (!task.pids.child && !task.pids.childStartedAt) {
       const slot = activeSlots(projectRoot).find((s) => s.taskId === task.taskId && s.childPid);
-      if (slot && (slot.runId !== task.runId || slot.pid !== task.pids.bridge || !slot.childStartedAt)) foreignSlot.push(task.taskId);
+      if (slot && (slot.runId !== task.runId || slot.pid !== task.pids.bridge || !isTimestamp(slot.childStartedAt))) foreignSlot.push(task.taskId);
       else if (slot?.childPid) {
         task.pids = { ...task.pids, child: slot.childPid, childStartedAt: slot.childStartedAt };
         save(task);

@@ -201,11 +201,26 @@ export type TreeState = {
   scopeFiles: string[];
 };
 
-/** Submódulos no índice (gitlinks): caminho e commit registrado. O Git não mostra os arquivos de dentro deles. */
-export function gitlinks(root: string): Map<string, string> {
-  const r = git(root, ["ls-files", "-s", "-z"]);
-  if (!r.ok) throw new Error(`não foi possível ler o índice do Git: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
-  return new Map(r.stdout.split("\0").flatMap((l) => l.startsWith("160000 ") ? [[l.slice(l.indexOf("\t") + 1), l.split(" ")[1]!]] : []));
+/** Quais destes caminhos são submódulos no índice (gitlinks), com o commit registrado. O Git não mostra os arquivos deles. */
+export function gitlinks(root: string, rels: string[]): Map<string, string> {
+  const links = new Map<string, string>(), want = new Set(rels);
+  for (let i = 0; i < rels.length;) {
+    const batch: string[] = [];
+    // Em lotes de até ~16 mil caracteres: no Windows a linha de comando inteira tem limite de 32 mil.
+    for (let size = 0; i < rels.length && (!batch.length || size + rels[i]!.length < 16_000); i++) { batch.push(`:(literal)${rels[i]}`); size += rels[i]!.length + 12; }
+    const r = git(root, ["ls-files", "-s", "-z", "--", ...batch]);
+    if (!r.ok) throw new Error(`não foi possível ler o índice do Git: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
+    for (const e of r.stdout.split("\0")) { const m = /^160000 ([0-9a-f]+) \d\t([\s\S]*)$/.exec(e); if (m && want.has(m[2]!)) links.set(m[2]!, m[1]!); }
+  }
+  return links;
+}
+
+/** Commit em uso num repositório aninhado ("" = ainda sem commit). Consulta que falha lança: sem o commit, uma troca passaria sem ser vista. */
+function nestedHead(abs: string): string {
+  if (!existsSync(abs)) return "";
+  const r = git(abs, ["rev-parse", "--verify", "--quiet", "HEAD"]);
+  if (!r.ok && (r.error || r.code !== 1)) throw new Error(`não foi possível ler o commit do repositório aninhado ${abs}: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
+  return r.stdout.trim();
 }
 
 /** Arquivo que existe e não se deixa ler conta como presente; pasta não tem hash. */
@@ -228,14 +243,9 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   const hashes: Record<string, string | null> = {};
   // shortcut: vê repositório aninhado que aparece ou troca de commit, não o que muda dentro dele (o git() ignora o conteúdo
   // para não rodar os filtros dele); comparar os arquivos sem o Git se delegar em projeto com submódulo pesar.
-  let links: Map<string, string> | undefined;
-  for (const k of new Set([...scopeFiles, ...dirtyPaths(root)])) {
-    const abs = join(root, k);
-    hashes[k] = stateHash(abs);
-    if (hashes[k] !== null) continue;
-    links ??= gitlinks(root);
-    if (k.endsWith("/") || links.has(k)) hashes[k] = `repo:${links.get(k) ?? ""}:${existsSync(abs) ? headCommit(abs) ?? "" : ""}`;
-  }
+  for (const k of new Set([...scopeFiles, ...dirtyPaths(root)])) hashes[k] = stateHash(join(root, k));
+  const absent = Object.keys(hashes).filter((k) => hashes[k] === null), links = gitlinks(root, absent);
+  for (const k of absent) if (k.endsWith("/") || links.has(k)) hashes[k] = `repo:${links.get(k) ?? ""}:${nestedHead(join(root, k))}`;
   return { head: headCommit(root), hashes, scopeFiles };
 }
 
@@ -910,16 +920,9 @@ export function worktreePatch(wt: string, base: string, exclude: string[] = [], 
   }
   // Pasta sem .git ainda pode ser gitlink no índice (submódulo não clonado): continua gitlink, nunca remoção.
   if (dirs.length) {
-    // Em lotes de até ~16 mil caracteres: no Windows a linha de comando inteira tem limite de 32 mil.
-    const want = new Set(dirs), gitlinks = new Set<string>();
-    for (let i = 0; i < dirs.length;) {
-      const batch: string[] = [];
-      for (let size = 0; i < dirs.length && (!batch.length || size + dirs[i]!.length < 16_000); i++) { batch.push(`:(literal)${dirs[i]}`); size += dirs[i]!.length + 12; }
-      const stage = git(wt, ["ls-files", "--stage", "-z", "--", ...batch]);
-      if (!stage.ok) return { ok: false, patch: "", files: [], error: stage.stderr };
-      for (const e of stage.stdout.split("\0")) { const m = /^160000 [0-9a-f]+ \d\t([\s\S]*)$/.exec(e); if (m && want.has(m[1]!)) gitlinks.add(m[1]!); }
-    }
-    for (const rel of dirs) (gitlinks.has(rel) ? present : gone).push(rel);
+    let links: Map<string, string>;
+    try { links = gitlinks(wt, dirs); } catch (error) { return { ok: false, patch: "", files: [], error: (error as Error).message }; }
+    for (const rel of dirs) (links.has(rel) ? present : gone).push(rel);
   }
   // Na recusa, files ainda lista o que mudou: a retomada mostra ao executor as edições parciais.
   // O checkout do usuário também: um .gitattributes ignorado lá (fora do snapshot) ainda pede filtro para o caminho.

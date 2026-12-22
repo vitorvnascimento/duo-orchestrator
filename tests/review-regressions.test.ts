@@ -114,6 +114,15 @@ describe("cancelamento", () => {
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(other.exitCode ?? other.signalCode, null);
   });
+  it("hora de registro malformada não vale como prova: o cancelamento sai incompleto", async () => {
+    s = makeSandbox();
+    const other = sleeper();
+    await once(other, "spawn");
+    const t = await crashed({ bridge: deadPid()!, child: null, childStartedAt: "invalid" });
+    slotFile(t, other.pid!);
+    assert.equal((await cancelRun(s.root, t.runId, 0, s.env)).ok, false);
+    assert.equal(other.exitCode ?? other.signalCode, null);
+  });
   it("vaga de outra ponte: o processo não é sinalizado e o cancelamento sai incompleto", async () => {
     s = makeSandbox();
     const other = sleeper();
@@ -286,7 +295,11 @@ describe("estado do git", () => {
     const noDir = captureState(s.root, ["src"]);
     g(s.root, "update-index", "--add", "--cacheinfo", `160000,${"a".repeat(40)},sem-pasta`);
     assert.deepEqual(diffStates(s.root, noDir, ["src"]).changed, ["sem-pasta"]);
-    assert.deepEqual([...gitlinks(s.root).keys()], ["sem-pasta", "vendor"]);
+    assert.deepEqual([...gitlinks(s.root, ["vendor", "src", "sem-pasta"]).keys()].sort(), ["sem-pasta", "vendor"]);
+    // Commit do repositório aninhado ilegível: recusa, em vez de gravar um estado que não veria a troca.
+    writeFileSync(join(nested, ".git", "config"), "[quebrado");
+    assert.throws(() => captureState(s.root, ["vendor"]));
+    rmSync(nested, { recursive: true });
     // src/ vira arquivo: os filhos rastreados dão ENOTDIR, que é ausência.
     const tree = captureState(s.root, ["src"]);
     rmSync(join(s.root, "src"), { recursive: true });
@@ -299,6 +312,15 @@ describe("estado do git", () => {
     mkdirSync(join(s.root, "novos"));
     writeFileSync(join(s.root, "novos", "a.txt"), "x");
     assert.deepEqual(diffStates(s.root, before, ["novos"]).changed, ["novos/a.txt"]);
+  });
+  it("submódulo removido dentro do escopo reprova", async () => {
+    s = makeSandbox();
+    const g = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: s.root, stdio: "pipe" });
+    g("update-index", "--add", "--cacheinfo", `160000,${"a".repeat(40)},src/sub`);
+    g("commit", "-q", "-m", "submódulo");
+    const out = await run(baseRequest("claude", { isolation: "in-place", scope: { allowedPaths: ["src/"] } }), { FAKE_WRITE: APP_EDIT, FAKE_GIT: JSON.stringify(["rm", "-q", "--cached", "src/sub"]) });
+    assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
+    assert.match(String(out.summary.outcome), /violação de escopo: .*src\/sub/);
   });
   it("índice ilegível: recusa com motivo, sem lançar, e diff que falha não parece completo", async () => {
     s = makeSandbox();

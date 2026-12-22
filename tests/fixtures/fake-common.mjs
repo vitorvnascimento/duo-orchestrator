@@ -1,7 +1,7 @@
 // Utilidades compartilhadas pelas CLIs simuladas. Nada aqui chama modelos.
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 
 export const attempt = Number(process.env.DUO_ATTEMPT ?? "1");
 export const scenario = JSON.parse(process.env.FAKE_SCENARIO_BY_ATTEMPT ?? "{}")[attempt] ?? process.env.FAKE_SCENARIO ?? "success";
@@ -23,7 +23,7 @@ export function sensitiveEnvSeen() {
   return ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDECODE"].filter((k) => process.env[k] !== undefined);
 }
 
-/** Aplica as escritas simuladas (FAKE_WRITE = {"caminho": "conteúdo"}) no diretório atual. */
+/** Aplica as escritas simuladas (FAKE_WRITE = {"caminho": "conteúdo"}; FAKE_GIT = argumentos de um comando git) no diretório atual. */
 export function applyWrites() {
   const writes = JSON.parse(process.env.FAKE_WRITE_BY_ATTEMPT ?? "{}")[attempt] ?? JSON.parse(process.env.FAKE_WRITE ?? "{}");
   for (const [rel, content] of Object.entries(writes)) {
@@ -32,6 +32,7 @@ export function applyWrites() {
     if (content === null) rmSync(abs, { force: true });
     else writeFileSync(abs, content);
   }
+  if (process.env.FAKE_GIT) execFileSync("git", JSON.parse(process.env.FAKE_GIT));
   return Object.keys(writes);
 }
 
