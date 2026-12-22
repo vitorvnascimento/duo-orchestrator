@@ -21,7 +21,7 @@ import { buildProfile, probeSandbox, unsupportedDenyGlob } from "../adapters/san
 import { geminiAuthPreflight, geminiParentEnvProblem, geminiUsageProbe } from "../permissions/gemini-auth.js";
 import { agyConfigProblem, projectAgyConfigProblem, attemptTmpDir, chainStateDir, readRegularBounded, claimChainState, CODEIUM_CONFIG_NAMES, assertNoPrivateMcp, createPrivateHome, launcherFor, launcherIdentity, replaceFile, sweepStaleAttempts } from "../state/gemini-state.js";
 import { ConfigError, loadConfig, type DuoConfig, type Provider } from "../config.js";
-import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, git, hashPath, headCommit, inheritedConfigRefusal, linkIntoWorktree, noHooks, worktreeSnapshot, repoRoot, snapshotFiles, isLinkedWorktree, worktreeAdd, worktreePatch, type TreeState } from "../git.js";
+import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, git, hashPath, headCommit, inheritedConfigRefusal, isNestedRepo, linkIntoWorktree, noHooks, worktreeSnapshot, repoRoot, snapshotFiles, isLinkedWorktree, worktreeAdd, worktreePatch, type TreeState } from "../git.js";
 import { duoDir } from "../paths.js";
 import { readEffectiveCodexConfig } from "../permissions/codex-effective-config.js";
 import { computerUseBlockReason } from "../permissions/computer-use.js";
@@ -1631,7 +1631,9 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
     const abort = new AbortController(), watch = watchCancel(abort);
     const files = verification.filesChangedActual, hashes = () => files.map((rel) => {
       const abs = join(execCwd, rel); // bit de execução também vai no patch
-      return `${hashPath(abs)}:${(lstatSync(abs, { throwIfNoEntry: false })?.mode ?? 0) & 0o111}`;
+      let mode = 0;
+      try { mode = lstatSync(abs).mode & 0o111; } catch { /* apagado: o hash já diz */ }
+      return `${hashPath(abs)}:${mode}`;
     });
     try {
       const before = hashes(), state = captureState(execCwd, []);
@@ -1813,8 +1815,8 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
           return info ? [{ path: rel, ...info }] : [];
         })
       : undefined;
-  // Repositório novo dentro do projeto aparece só como "pasta/": o conteúdo não pode ser conferido, então não passa.
-  const outOfScope = readOnly ? changed : changed.filter((x) => (x.endsWith("/") || !mayWrite(x, entries)) && !deniedTouched.includes(x));
+  // Repositório aninhado ou submódulo: o Git não mostra os arquivos de dentro, que não podem ser conferidos; não passa.
+  const outOfScope = readOnly ? changed : changed.filter((x) => (!mayWrite(x, entries) || isNestedRepo(execCwd, x)) && !deniedTouched.includes(x));
   const claimed = new Set([...(outcome.report?.filesChanged ?? []).map((p) => normalizeClaimed(execCwd, p)), ...placedByBridge]);
   const actual = new Set(changed);
   const claimsMismatch = [

@@ -150,7 +150,7 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     await sleep(200);
   }
   // 2) se não saiu (ou no Windows), encerra a árvore do executor e a ponte à força.
-  const cancelled: string[] = [], unrecorded: string[] = [], skipped: string[] = [], unstopped: string[] = [], bridgeUnstopped: string[] = [];
+  const cancelled: string[] = [], unrecorded: string[] = [], skipped: string[] = [], unstopped: string[] = [], bridgeUnstopped: string[] = [], foreignSlot: string[] = [];
   // Ids registrados, não tasks lidas: uma task já ilegível na listagem deixa o cancelamento incompleto.
   for (const listed of ids()) {
     // Uma falha nesta task (registro inesperado) não interrompe o cancelamento das demais: ela sai como não confirmada.
@@ -160,9 +160,12 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     const task = load(listed);
     if (!task) { skipped.push(listed); continue; }
     // A ponte grava o PID na vaga antes de gravá-lo na task: se caiu entre os dois, só a vaga sabe do executor.
-    if (!task.pids.child && !isTerminal(task.state)) {
+    // Vale também para task já encerrada (o duo status fecha a de computer use interrompida). Vaga de outro run ou de
+    // outra ponte não prova que o processo é desta task: nunca sinalizado, e o cancelamento sai incompleto.
+    if (!task.pids.child) {
       const slot = activeSlots(projectRoot).find((s) => s.taskId === task.taskId && s.childPid);
-      if (slot?.childPid) {
+      if (slot && (slot.runId !== task.runId || slot.pid !== task.pids.bridge)) foreignSlot.push(task.taskId);
+      else if (slot?.childPid) {
         task.pids = { ...task.pids, child: slot.childPid, ...(slot.childStartedAt ? { childStartedAt: slot.childStartedAt } : {}) };
         save(task);
       }
@@ -212,7 +215,7 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
   const notCancelled = skipped.filter((id) => { const t = load(id); return !t || !isTerminal(t.state) || (t.pids.child !== null && !t.pids.childExited); });
   // Executor decidido pelo registro final: fim completo gravado limpa; só o fim do principal (Windows) segue incompleto.
   const execOpen = ids().filter((id) => { const t = load(id); return !t || (!!t.pids.child && !t.pids.childExited && (!!t.pids.leaderExited || unstopped.includes(id))); });
-  unrecorded.length = 0; unrecorded.push(...new Set([...pending, ...notCancelled, ...execOpen, ...bridgeUnstopped]));
+  unrecorded.length = 0; unrecorded.push(...new Set([...pending, ...notCancelled, ...execOpen, ...bridgeUnstopped, ...foreignSlot]));
   const mark = markError ? ` A marca de cancelamento do run não foi gravada (${markError}): uma ponte ativa não a vê; rode duo cancel de novo depois de liberar a escrita.` : "";
   if (chainErrors.size) return { ok: false, message: `run ${runId} cancelado nas tasks legíveis, mas não foi possível ler a Chain ${[...chainErrors].join(", ")}${unrecorded.length ? ` nem confirmar ${unrecorded.join(", ")}` : ""}; confira esses processos à mão antes de rodar duo cancel de novo${mark}`, cancelled };
   if (unrecorded.length) return { ok: false, message: `run ${runId} cancelado, mas não foi possível ler a task, encerrar o executor ou gravar o fim dele em ${unrecorded.join(", ")}; confira esses processos à mão antes de rodar duo cancel de novo${mark}`, cancelled };
@@ -631,7 +634,7 @@ function applyAdmitted(projectRoot: string, taskId: string, ackDrift: boolean): 
   if (late.length) return { ok: false, message: `arquivos do patch mudaram desde a base: ${redact(late.join(", "))}. Rejeitado para não sobrescrever alterações.` };
   const current = captureState(projectRoot, scope.entries.map((entry) => entry.rel));
   const otherDrift = [...new Set([...Object.keys(hashes), ...Object.keys(current.hashes)])]
-    .filter((rel) => inScope(rel, scope.entries) && !patchFiles.includes(rel) && hashPath(join(projectRoot, rel)) !== (hashes[rel] ?? null));
+    .filter((rel) => inScope(rel, scope.entries) && !patchFiles.includes(rel) && (rel in current.hashes ? current.hashes[rel] : hashPath(join(projectRoot, rel))) !== (hashes[rel] ?? null));
   const warning = otherDrift.length ? ` Aviso: o projeto mudou fora do patch desde o snapshot: ${redact(otherDrift.join(", "))}.` : "";
 
   // Política explícita nas duas chamadas (a config não é relida entre elas): error/error-all do usuário recusam;

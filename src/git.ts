@@ -201,9 +201,21 @@ export type TreeState = {
   scopeFiles: string[];
 };
 
-/** Arquivo sem leitura conta como presente. Pasta não tem hash, salvo repositório aninhado (o Git o lista como "pasta/"). */
-const stateHash = (abs: string): string | null =>
-  hashPath(abs) ?? (/[\\/]$/.test(abs) && existsSync(abs) || lstatSync(abs, { throwIfNoEntry: false })?.isFile() ? "unreadable" : null);
+/** Repositório dentro do projeto: o Git o lista como "pasta/" (novo) ou como gitlink no índice (submódulo), sem mostrar os arquivos dele. */
+export function isNestedRepo(root: string, rel: string): boolean {
+  if (rel.endsWith("/")) return true;
+  try { if (!lstatSync(join(root, rel)).isDirectory()) return false; } catch { return false; }
+  const r = git(root, ["ls-files", "-s", "-z", "--", rel]);
+  return !r.ok || r.stdout.split("\0").some((l) => l.startsWith("160000 ") && l.endsWith(`\t${rel}`));
+}
+
+/** Arquivo que existe e não se deixa ler conta como presente; pasta não tem hash. */
+function stateHash(abs: string): string | null {
+  const hash = hashPath(abs);
+  if (hash !== null) return hash;
+  try { return lstatSync(abs).isDirectory() ? null : "unreadable"; }
+  catch (error) { return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "") ? null : "unreadable"; }
+}
 
 export function captureState(root: string, scopeRels: string[]): TreeState {
   // Só se delega e aplica dentro de um repositório: sem ele aqui, alguém removeu o .git no meio do caminho.
@@ -214,9 +226,11 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   const scopeFiles = scopeRels.includes(".") ? listFiles(root, ["."]) : listFiles(root, scopePaths);
   // Arquivos explicitamente autorizados que ainda não existem também entram (hash null).
   for (const r of scopePaths) if (!scopeFiles.includes(r) && !existsSync(join(root, r))) scopeFiles.push(r);
-  const keys = new Set([...scopeFiles, ...dirtyPaths(root)]);
+  const dirty = new Set(dirtyPaths(root));
   const hashes: Record<string, string | null> = {};
-  for (const k of keys) hashes[k] = stateHash(join(root, k));
+  // shortcut: vê repositório aninhado que aparece ou troca de commit, não o que muda dentro dele (o git() ignora o conteúdo
+  // para não rodar os filtros dele); comparar os arquivos sem o Git se delegar em projeto com submódulo pesar.
+  for (const k of new Set([...scopeFiles, ...dirty])) hashes[k] = stateHash(join(root, k)) ?? (isNestedRepo(root, k) ? `repo:${dirty.has(k)}` : null);
   return { head: headCommit(root), hashes, scopeFiles };
 }
 

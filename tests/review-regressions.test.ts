@@ -1,8 +1,8 @@
 // Regressões da revisão de código de 22/12/2026: um teste por falha confirmada. CLIs de IA simuladas.
 import { strict as assert } from "node:assert";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -10,14 +10,14 @@ import { discover } from "../src/adapters/catalog.js";
 import { isPidAlive } from "../src/adapters/process.js";
 import { parseArgs } from "../src/cli/args.js";
 import { loadConfig } from "../src/config.js";
-import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, listFiles } from "../src/git.js";
+import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, isNestedRepo, listFiles } from "../src/git.js";
 import { acceptTask, cancelRun } from "../src/orchestration/control.js";
 import { delegate } from "../src/orchestration/delegate.js";
 import { imageInfo } from "../src/orchestration/gemini-image.js";
 import { observeTaskQuota, quotaBlock, quotaStates, saveQuota } from "../src/orchestration/quota.js";
 import { childEnv, claudeSettingsConflicts } from "../src/permissions/auth.js";
 import { createStreamRedactor, redact, redactDeep } from "../src/redact.js";
-import { withAdmission } from "../src/state/slots.js";
+import { activeSlots, withAdmission } from "../src/state/slots.js";
 import { Store, writeJsonAtomic } from "../src/state/store.js";
 import type { Task } from "../src/state/types.js";
 import { baseRequest, makeSandbox, type Sandbox } from "./helpers.js";
@@ -89,6 +89,37 @@ describe("cancelamento", () => {
     await cancelRun(s.root, t.runId, 0, s.env);
     await gone;
     assert.equal(task(t.taskId).state, "cancelled");
+  });
+  it("executor só na vaga é encerrado mesmo com a task já fechada pelo status", async () => {
+    s = makeSandbox();
+    const ours = sleeper();
+    await once(ours, "spawn");
+    const t = await crashed({ bridge: deadPid()!, child: null });
+    t.state = "failed";
+    new Store(s.root).saveTask(t);
+    slotFile(t, ours.pid!);
+    const gone = once(ours, "exit");
+    await cancelRun(s.root, t.runId, 0, s.env);
+    await gone;
+  });
+  it("vaga de outra ponte: o processo não é sinalizado e o cancelamento sai incompleto", async () => {
+    s = makeSandbox();
+    const other = sleeper();
+    await once(other, "spawn");
+    const t = await crashed({ bridge: deadPid()!, child: null });
+    slotFile({ ...t, pids: { ...t.pids, bridge: process.pid } }, other.pid!);
+    const r = await cancelRun(s.root, t.runId, 0, s.env);
+    assert.equal(r.ok, false, r.message);
+    assert.equal(other.exitCode ?? other.signalCode, null);
+    assert.equal(isPidAlive(other.pid!), true);
+  });
+  it("auditoria de outra ponte não libera a vaga de um executor vivo", async () => {
+    s = makeSandbox();
+    const other = sleeper();
+    await once(other, "spawn");
+    const t = await crashed({ bridge: process.pid, child: other.pid!, childExited: true });
+    slotFile({ ...t, pids: { ...t.pids, bridge: deadPid()! } }, other.pid!);
+    assert.equal(activeSlots(s.root).length, 1);
   });
   it("cancelado durante o aceite: nunca termina como succeeded", async () => {
     s = makeSandbox();
@@ -219,6 +250,29 @@ describe("estado do git", () => {
     const out = await run(baseRequest("claude", { isolation: "in-place", scope: { allowedPaths: ["src/"] } }), { FAKE_WRITE: JSON.stringify({ ...JSON.parse(APP_EDIT), ...git }) });
     assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
     assert.match(String(out.summary.outcome), /violação de escopo: .*src\/novo\//);
+  });
+  it("repositório aninhado posto no índice e pasta que virou arquivo aparecem como mudança", () => {
+    s = makeSandbox();
+    const g = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, stdio: "pipe" });
+    const before = captureState(s.root, ["src"]);
+    const nested = join(s.root, "vendor");
+    mkdirSync(nested);
+    g(nested, "init", "-q");
+    g(nested, "commit", "-q", "--allow-empty", "-m", "x");
+    g(s.root, "add", "vendor");
+    assert.deepEqual(diffStates(s.root, before, ["src"]).changed, ["vendor"]);
+    // Escopo que já contém o submódulo: troca de commit dentro dele também aparece.
+    g(s.root, "commit", "-q", "-m", "submódulo");
+    const inScope = captureState(s.root, ["vendor"]);
+    g(nested, "commit", "-q", "--allow-empty", "-m", "y");
+    assert.deepEqual(diffStates(s.root, inScope, ["vendor"]).changed, ["vendor"]);
+    assert.equal(isNestedRepo(s.root, "vendor"), true);
+    assert.equal(isNestedRepo(s.root, "src"), false);
+    // src/ vira arquivo: os filhos rastreados dão ENOTDIR, que é ausência.
+    const tree = captureState(s.root, ["src"]);
+    rmSync(join(s.root, "src"), { recursive: true });
+    writeFileSync(join(s.root, "src"), "x");
+    assert.ok(diffStates(s.root, tree, ["src"]).deleted.includes("src/app.ts"));
   });
   it("pasta autorizada que ainda não existia não conta como arquivo alterado", () => {
     s = makeSandbox();

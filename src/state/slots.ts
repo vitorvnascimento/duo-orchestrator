@@ -99,15 +99,21 @@ function bridgeGone(slot: SlotInfo): boolean {
 
 // A ponte pode morrer antes do executor. Uma auditoria ausente ou inconsistente não prova que ele terminou;
 // a auditoria correspondente com child=null é a exceção explícita de recuperação legada.
-function childState(root: string, slot: SlotInfo): "stopped" | "active" | "unknown" {
+function taskAudit(root: string, slot: SlotInfo): { child?: unknown; childExited?: unknown } | null {
   if (typeof slot.runId !== "string" || !runIdPattern.test(slot.runId) ||
-      typeof slot.taskId !== "string" || !taskIdPattern.test(slot.taskId)) return "unknown";
-  const task = readJson<{ runId?: unknown; taskId?: unknown; state?: unknown; pids?: { bridge?: unknown; child?: unknown } }>(
+      typeof slot.taskId !== "string" || !taskIdPattern.test(slot.taskId)) return null;
+  const task = readJson<{ runId?: unknown; taskId?: unknown; state?: unknown; pids?: { bridge?: unknown; child?: unknown; childExited?: unknown } }>(
     join(duoDir(root), "runs", slot.runId, "tasks", slot.taskId, "task.json"),
   );
   if (!task || task.runId !== slot.runId || task.taskId !== slot.taskId || task.pids?.bridge !== slot.pid ||
-      !["planned", "approved", "running", "blocked", "succeeded", "failed", "cancelled"].includes(task.state as string)) return "unknown";
-  const child = task.pids.child;
+      !["planned", "approved", "running", "blocked", "succeeded", "failed", "cancelled"].includes(task.state as string)) return null;
+  return task.pids;
+}
+
+function childState(root: string, slot: SlotInfo): "stopped" | "active" | "unknown" {
+  const pids = taskAudit(root, slot);
+  if (!pids) return "unknown";
+  const child = pids.child;
   if (child === null) return "stopped";
   if (!validPid(child)) return "unknown";
   const state = childPidState(child);
@@ -120,7 +126,7 @@ function registeredChildState(root: string, slot: SlotInfo): "stopped" | "active
     if (slot.childPid === null) return "stopped";
     if (!validPid(slot.childPid)) return "unknown";
     if (slot.childStartedAt && startedAfterReservation(slot.childStartedAt, processStartTime(slot.childPid))) return "stopped"; // PID reaproveitado
-    const pids = readJson<{ pids?: { child?: unknown; childExited?: unknown } }>(join(duoDir(root), "runs", slot.runId, "tasks", slot.taskId, "task.json"))?.pids;
+    const pids = taskAudit(root, slot);
     if (pids?.child === slot.childPid && pids.childExited === true) return "stopped"; // o fim dele já foi visto
     const state = childPidState(slot.childPid);
     return state === "dead" ? "stopped" : state === "alive" ? "active" : "unknown";
