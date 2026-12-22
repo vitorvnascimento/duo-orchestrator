@@ -133,7 +133,8 @@ export function makeSandbox(configPatch: Record<string, unknown> = {}): Sandbox 
     },
     git: g,
     cleanup() {
-      rmSync(tmp, { recursive: true, force: true });
+      // Windows: um processo recém-encerrado segura a pasta por instantes (EPERM/EBUSY).
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }

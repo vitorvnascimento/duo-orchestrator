@@ -2,6 +2,7 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
@@ -13,8 +14,9 @@ import { Store, writeJsonAtomic } from "../src/state/store.js";
 import { baseRequest, CLI, FAKE_CODEX, makeSandbox, type Sandbox } from "./helpers.js";
 
 let sb: Sandbox | null = null;
-afterEach(() => {
-  sb?.cleanup();
+afterEach(async () => {
+  // Remoção assíncrona: a descoberta devolve antes de os filhos saírem, e encerrá-los depende do event loop livre.
+  if (sb) await rm(sb.tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   sb = null;
 });
 
