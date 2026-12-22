@@ -132,6 +132,19 @@ it("accept espera a trava do apply e não apaga a marca de aplicado", async () =
   assert.equal(acceptTask(s.root, id, true, "ok", s.env).ok, true);
 });
 
+it("aceite que mexe em arquivo protegido reprova; em arquivo já sujo fora do escopo, avisa", async () => {
+  s = makeSandbox();
+  s.write("src/util.ts", "export const util = 2;\n");
+  const go = (file: string) => run(baseRequest("claude", { isolation: "in-place", acceptance: accept(`require("fs").writeFileSync("${file}","mudou")`) }), { FAKE_WRITE: APP_EDIT });
+  const warned = await go("src/util.ts");
+  assert.equal(warned.summary.state, "succeeded", JSON.stringify(warned.summary));
+  assert.match(JSON.stringify(warned.summary.limitations), /não estão no patch: src\/util\.ts/);
+  s.git("checkout", "--", ".");
+  const denied = await go("chave.pem");
+  assert.equal(denied.summary.state, "failed", JSON.stringify(denied.summary));
+  assert.match(String(denied.summary.outcome), /violação de escopo: chave\.pem/);
+});
+
 describe("estado do git", () => {
   it("snapshot in-place não copia arquivo protegido", async () => {
     s = makeSandbox();
@@ -150,9 +163,9 @@ describe("estado do git", () => {
     assert.throws(() => dirtyPaths(s.root), /git status falhou/);
     assert.throws(() => listFiles(s.root, ["."]), /git ls-files falhou/);
   });
-  it("git que falha só na conferência final não aprova a tarefa", async () => {
+  for (const file of [".git/index", ".git/HEAD"]) it(`${file} corrompido pelo executor não aprova a tarefa`, async () => {
     s = makeSandbox();
-    const out = await run(baseRequest("claude", { isolation: "in-place" }), { FAKE_WRITE: JSON.stringify({ ...JSON.parse(APP_EDIT), "fora.txt": "x", ".git/index": "corrompido" }) });
+    const out = await run(baseRequest("claude", { isolation: "in-place" }), { FAKE_WRITE: JSON.stringify({ ...JSON.parse(APP_EDIT), "fora.txt": "x", [file]: "corrompido" }) });
     assert.notEqual(out.summary.state, "succeeded", JSON.stringify(out.summary));
   });
 });
@@ -166,6 +179,23 @@ it("variável de cobrança em caixa mista nas settings do Claude é conflito no 
   assert.match(win, /ANTHROPIC_API_KEY/);
   assert.match(win, /ANTHROPIC_BASE_URL/);
   assert.deepEqual(claudeSettingsConflicts(s.authPaths, s.env, false, "user", "linux").conflicts, []);
+});
+
+it("no Windows, uma grafia com proxy local não esconde outra com endereço externo", () => {
+  s = makeSandbox();
+  for (const env of [{ Anthropic_Base_Url: "https://exemplo.invalid", ANTHROPIC_BASE_URL: "http://127.0.0.1:8787" }, { ANTHROPIC_BASE_URL: "http://127.0.0.1:8787", Anthropic_Base_Url: "https://exemplo.invalid" }]) {
+    writeFileSync(join(s.home, ".claude", "settings.json"), JSON.stringify({ env }));
+    assert.equal(claudeSettingsConflicts(s.authPaths, s.env, true, "user", "win32").conflicts.length, 1);
+  }
+});
+
+it("texto que termina em nome de segredo não quebra o registro nem engole o vizinho", () => {
+  for (const end of ["password:", "secret=", 'api_key="', "Authorization: "]) {
+    const value = { a: end, b: "vizinho", lista: [end, "x", end], fim: 1 };
+    assert.deepEqual(redactDeep(value), value);
+    assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(value))), value);
+  }
+  assert.deepEqual(redactDeep({ password: 12345678, secret: null, api_key: "", "access_token": ["ok"] }), { password: "<redacted>", secret: null, api_key: "", access_token: ["ok"] });
 });
 
 it("segredo entre aspas sai inteiro, com espaço, vírgula, aspas ou barra", () => {

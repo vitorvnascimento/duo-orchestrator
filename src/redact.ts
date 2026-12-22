@@ -76,6 +76,29 @@ function keyStepper(state: { inside: boolean; ended?: boolean }): (key: string) 
   };
 }
 
+/** O estado atravessa as strings: um bloco partido entre elementos (ex.: array de linhas) não vaza o corpo. */
+function maskPrivateKeys(parsed: unknown): unknown {
+  const state = { inside: false };
+  return mapPrivateKeyStrings(parsed, (value) => {
+    const result = redactPrivateKeyText(value, state.inside);
+    state.inside = result.inside;
+    return result.text;
+  }, keyStepper(state));
+}
+
+const SECRET_KEY = new RegExp(`${SECRET_NAME}$`, "i");
+
+/** Valor a valor, nunca sobre o JSON serializado: um texto que termina em `secret=` engoliria a vírgula e a aspa seguintes. */
+function redactValues(value: unknown): unknown {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(redactValues);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) =>
+      [redact(key), SECRET_KEY.test(key) && (typeof item === "number" || (typeof item === "string" && item)) ? "<redacted>" : redactValues(item)]));
+  }
+  return value;
+}
+
 function redactPrivateKeys(text: string): string {
   if (!/-----(?:BEGIN|END) (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(text)) return text;
   let parsed: unknown;
@@ -84,13 +107,7 @@ function redactPrivateKeys(text: string): string {
   } catch {
     return redactPrivateKeyText(text).text;
   }
-  // O estado atravessa as strings: um bloco partido entre elementos (ex.: array de linhas) não vaza o corpo.
-  const state = { inside: false };
-  return JSON.stringify(mapPrivateKeyStrings(parsed, (value) => {
-    const result = redactPrivateKeyText(value, state.inside);
-    state.inside = result.inside;
-    return result.text;
-  }, keyStepper(state)));
+  return JSON.stringify(maskPrivateKeys(parsed));
 }
 
 export function createStreamRedactor(): (line: string) => string {
@@ -112,7 +129,7 @@ export function createStreamRedactor(): (line: string) => string {
     }
     const safe = mapPrivateKeyStrings(parsed, transform, keyStepper(state));
     if (wasInside && !state.ended) return JSON.stringify({ redacted: "private-key" });
-    return redact(JSON.stringify(safe));
+    return JSON.stringify(redactValues(safe));
   };
 }
 
@@ -131,5 +148,5 @@ export function redact(text: string): string {
 }
 
 export function redactDeep<T>(value: T): T {
-  return JSON.parse(redact(JSON.stringify(value))) as T;
+  return redactValues(maskPrivateKeys(JSON.parse(JSON.stringify(value)))) as T;
 }

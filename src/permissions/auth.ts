@@ -308,19 +308,20 @@ export function claudeSettingsConflicts(
     }
     const envBlock = settings.env;
     if (typeof envBlock !== "object" || envBlock === null || Array.isArray(envBlock)) continue;
-    for (const [name, value] of Object.entries(envBlock)) {
-      const key = envName(name, platform);
-      if (!BILLING_ENV.includes(key)) continue;
+    // Por grafia, nunca por nome normalizado: no Windows, duas grafias da mesma variável não podem esconder uma à outra.
+    for (const [key, value] of Object.entries(envBlock)) {
+      if (!BILLING_ENV.includes(envName(key, platform))) continue;
       // Credential-bearing environment values are represented by presence and
       // source only. The loopback URL is the sole value needed for validation.
-      if (key === "ANTHROPIC_BASE_URL") effectiveEnv.set(key, { source: layer.file, value });
+      if (envName(key, platform) === "ANTHROPIC_BASE_URL") effectiveEnv.set(key, { source: layer.file, value });
       else effectiveEnv.set(key, { source: layer.file });
     }
   }
 
   if (apiKeyHelperSource) conflicts.push(`${apiKeyHelperSource}: define apiKeyHelper (credencial de API teria precedência sobre a assinatura)`);
   if (forceLoginMethod === "console" && forceLoginMethodSource) conflicts.push(`${forceLoginMethodSource}: forceLoginMethod=console (login de API)`);
-  for (const [key, value] of effectiveEnv) {
+  for (const [name, value] of effectiveEnv) {
+    const key = envName(name, platform);
     if (key === "ANTHROPIC_BASE_URL") {
       const origin = allowLoopbackProxy ? loopbackProxyOrigin(value.value) : null;
       if (origin) {

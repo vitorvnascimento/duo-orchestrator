@@ -202,6 +202,8 @@ export type TreeState = {
 };
 
 export function captureState(root: string, scopeRels: string[]): TreeState {
+  // Só se delega e aplica dentro de um repositório: sem ele aqui, alguém removeu o .git no meio do caminho.
+  if (repoRoot(root) === null) throw new Error(`o repositório Git de ${root} sumiu; não dá para conferir os arquivos do projeto`);
   const scopePaths = scopeRels.filter((r) => r !== ".");
   const scopeFiles = scopeRels.includes(".") ? listFiles(root, ["."]) : listFiles(root, scopePaths);
   // Arquivos explicitamente autorizados que ainda não existem também entram (hash null).

@@ -287,6 +287,7 @@ describe("seleção e escalada adaptativas", () => {
     const normalize = (t: Task) => {
       const copy = structuredClone(t);
       for (const key of ["taskId", "runId", "createdAt", "updatedAt", "artifactsDir", "history", "metrics", "evidence"] as const) delete (copy as Partial<Task>)[key];
+      delete copy.pids.childStartedAt;
       return copy;
     };
     assert.deepEqual(normalize(a), normalize(b));

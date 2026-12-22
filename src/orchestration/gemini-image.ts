@@ -22,8 +22,9 @@ export function imageInfo(abs: string): { format: string; bytes: number; width: 
 }
 
 function imageInfoOf(b: Buffer): { format: string; bytes: number; width: number | null; height: number | null } | null {
-  if (b.length < 24) return null; // o cabeçalho PNG com as dimensões termina no byte 24
+  if (b.length < 16) return null;
   if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    if (b.length < 24) return null; // o cabeçalho com as dimensões termina no byte 24
     return { format: "png", bytes: b.length, width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
   }
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { format: "jpeg", bytes: b.length, width: null, height: null };
