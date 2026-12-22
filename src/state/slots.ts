@@ -16,7 +16,7 @@ export type SlotInfo = LockInfo & {
   isolation: Isolation;
   kind: TaskKind;
   exclusive?: boolean;
-  childPid?: number | null;
+  childPid?: number | null; /** Hora do registro: processo com o mesmo PID nascido depois dela é outro. */ childStartedAt?: string;
   /** New lifecycle fields are optional so v0.4.0 slot records remain readable. */
   phase?: SlotPhase;
   spawnStartedAt?: string;
@@ -119,6 +119,9 @@ function registeredChildState(root: string, slot: SlotInfo): "stopped" | "active
   if (Object.prototype.hasOwnProperty.call(slot, "childPid")) {
     if (slot.childPid === null) return "stopped";
     if (!validPid(slot.childPid)) return "unknown";
+    if (slot.childStartedAt && startedAfterReservation(slot.childStartedAt, processStartTime(slot.childPid))) return "stopped"; // PID reaproveitado
+    const pids = readJson<{ pids?: { child?: unknown; childExited?: unknown } }>(join(duoDir(root), "runs", slot.runId, "tasks", slot.taskId, "task.json"))?.pids;
+    if (pids?.child === slot.childPid && pids.childExited === true) return "stopped"; // o fim dele já foi visto
     const state = childPidState(slot.childPid);
     return state === "dead" ? "stopped" : state === "alive" ? "active" : "unknown";
   }
@@ -138,7 +141,7 @@ function slotActive(root: string, slot: SlotInfo): boolean {
   if (slot.phase === "reserved") return !bridgeGone(slot);
   if (slot.exclusive !== true) {
     const child = registeredChildState(root, slot);
-    return isPidAlive(slot.pid) || child === "active" || (Object.prototype.hasOwnProperty.call(slot, "childPid") && child === "unknown");
+    return !bridgeGone(slot) || child === "active" || (Object.prototype.hasOwnProperty.call(slot, "childPid") && child === "unknown");
   }
   return !bridgeGone(slot) || registeredChildState(root, slot) !== "stopped";
 }
@@ -397,7 +400,7 @@ export class ExecutorSlots {
       const path = join(locksDir(this.projectRoot), `slot-${this.own.slot}.json`);
       const current = readJson<SlotInfo>(path);
       if (!current || current.nonce !== this.own.nonce) throw new Error("slot do executor foi removido ou trocado antes de registrar o filho");
-      const updated: SlotInfo = { ...current, phase: "running", childPid: pid };
+      const updated: SlotInfo = { ...current, phase: "running", childPid: pid, childStartedAt: new Date().toISOString() };
       writeJsonAtomic(path, updated);
       this.own = updated;
     });

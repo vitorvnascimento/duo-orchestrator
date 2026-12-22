@@ -8,10 +8,10 @@
 
 Fixes from a full code review (Claude and Codex, independently). Each one has a regression test in `tests/review-regressions.test.ts` or `tests/cli.test.ts`.
 
-- Cancel: a pid that now belongs to another process is never signalled (macOS; Linux and Windows still treat a live pid as ours), and cancelling during the acceptance commands ends the task as `cancelled`.
+- Cancel: a pid that now belongs to another process is never signalled (macOS; Linux and Windows still treat a live pid as ours), and cancelling during the acceptance commands ends the task as `cancelled`. If the bridge died right after starting the executor, cancel now finds it through its slot.
 - Resume is refused while the executor of a previous attempt still holds its slot, so two executors never write in the same worktree.
 - Acceptance: a command that edits files already verified, or touches a protected file, fails the task. Other files it changes are listed as a limitation. **If your acceptance command formats code, switch it to its check mode (for example `--check`).**
-- A failed `git` query is no longer read as "nothing changed", including when `.git` is damaged or removed during the run.
+- A failed `git` query is no longer read as "nothing changed", including when `.git` is damaged or removed during the run. New unreadable files and new nested repositories count as changes.
 - `duo accept` waits for a running `duo apply`; before, it could erase the applied mark.
 - Privacy: passwords with spaces, commas or quotes are redacted whole; a text that ends in `secret=` no longer breaks the task record; protected files stay out of in-place snapshots.
 - Billing: on Windows, billing variables in any letter case are detected in the Claude settings, and `limits.qualityBudgetAuthorized` accepts only `true` or `false`.
@@ -24,10 +24,10 @@ Fixes from a full code review (Claude and Codex, independently). Each one has a 
 
 Correções de uma revisão completa do código (Claude e Codex, de forma independente). Cada uma tem teste de regressão em `tests/review-regressions.test.ts` ou `tests/cli.test.ts`.
 
-- Cancelamento: um pid que agora é de outro processo nunca recebe sinal (macOS; Linux e Windows ainda tratam pid vivo como nosso), e cancelar durante os comandos de aceite termina a task como `cancelled`.
+- Cancelamento: um pid que agora é de outro processo nunca recebe sinal (macOS; Linux e Windows ainda tratam pid vivo como nosso), e cancelar durante os comandos de aceite termina a task como `cancelled`. Se a ponte morreu logo depois de iniciar o executor, o cancelamento agora o acha pela vaga.
 - A retomada é recusada enquanto o executor de uma tentativa anterior ainda ocupa a vaga: dois executores nunca escrevem na mesma worktree.
 - Aceite: comando que altera arquivos já conferidos, ou mexe em arquivo protegido, reprova a task. Os demais arquivos que ele mudar viram aviso. **Se o seu comando de aceite formata código, troque pelo modo de conferência (por exemplo `--check`).**
-- Consulta do `git` que falha não é mais lida como "nada mudou", inclusive com o `.git` danificado ou removido durante a execução.
+- Consulta do `git` que falha não é mais lida como "nada mudou", inclusive com o `.git` danificado ou removido durante a execução. Arquivo novo sem leitura e repositório aninhado novo contam como mudança.
 - `duo accept` espera um `duo apply` em andamento; antes, podia apagar a marca de aplicado.
 - Privacidade: senha com espaço, vírgula ou aspas é redigida inteira; texto que termina em `secret=` não quebra mais o registro da task; arquivos protegidos ficam fora do snapshot in-place.
 - Cobrança: no Windows, variáveis de cobrança em qualquer caixa são detectadas nas settings do Claude, e `limits.qualityBudgetAuthorized` só aceita `true` ou `false`.

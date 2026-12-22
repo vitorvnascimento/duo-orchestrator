@@ -8,13 +8,14 @@ import { afterEach, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import { discover } from "../src/adapters/catalog.js";
 import { isPidAlive } from "../src/adapters/process.js";
+import { parseArgs } from "../src/cli/args.js";
 import { loadConfig } from "../src/config.js";
-import { captureState, diffStates, dirtyPaths, listFiles } from "../src/git.js";
+import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, listFiles } from "../src/git.js";
 import { acceptTask, cancelRun } from "../src/orchestration/control.js";
 import { delegate } from "../src/orchestration/delegate.js";
 import { imageInfo } from "../src/orchestration/gemini-image.js";
 import { observeTaskQuota, quotaBlock, quotaStates, saveQuota } from "../src/orchestration/quota.js";
-import { claudeSettingsConflicts } from "../src/permissions/auth.js";
+import { childEnv, claudeSettingsConflicts } from "../src/permissions/auth.js";
 import { createStreamRedactor, redact, redactDeep } from "../src/redact.js";
 import { withAdmission } from "../src/state/slots.js";
 import { Store, writeJsonAtomic } from "../src/state/store.js";
@@ -48,6 +49,12 @@ async function crashed(pids: Task["pids"], isolation: "worktree" | "in-place" = 
   return t;
 }
 
+/** Vaga como a ponte a deixa depois de registrar o executor. */
+function slotFile(t: Task, childPid: number): void {
+  mkdirSync(join(s.root, ".duo", "locks"), { recursive: true });
+  writeJsonAtomic(join(s.root, ".duo", "locks", "slot-0.json"), { slot: 0, pid: t.pids.bridge, taskId: t.taskId, runId: t.runId, nonce: "a".repeat(32), startedAt: new Date().toISOString(), isolation: "worktree", kind: "implement", phase: "running", childPid });
+}
+
 describe("cancelamento", () => {
   it("PID reaproveitado não é sinalizado e o cancelamento termina completo", { skip: process.platform !== "darwin" && "a hora de início do processo só é lida no macOS" }, async () => {
     s = makeSandbox();
@@ -72,6 +79,17 @@ describe("cancelamento", () => {
     await cancelRun(s.root, t.runId, 0, s.env);
     await gone;
   });
+  it("executor registrado só na vaga (ponte caiu antes de gravar a task) é encerrado", async () => {
+    s = makeSandbox();
+    const ours = sleeper();
+    await once(ours, "spawn");
+    const t = await crashed({ bridge: deadPid()!, child: null });
+    slotFile(t, ours.pid!);
+    const gone = once(ours, "exit");
+    await cancelRun(s.root, t.runId, 0, s.env);
+    await gone;
+    assert.equal(task(t.taskId).state, "cancelled");
+  });
   it("cancelado durante o aceite: nunca termina como succeeded", async () => {
     s = makeSandbox();
     const script = join(s.tmp, "cancela.mjs");
@@ -91,9 +109,7 @@ describe("retomada", () => {
     await once(alive, "spawn");
     const bridge = deadPid()!;
     const t = await crashed({ bridge, child: null });
-    mkdirSync(join(s.root, ".duo", "locks"), { recursive: true });
-    const slot = join(s.root, ".duo", "locks", "slot-0.json");
-    writeJsonAtomic(slot, { slot: 0, pid: bridge, taskId: t.taskId, runId: t.runId, nonce: "a".repeat(32), startedAt: new Date().toISOString(), isolation: "worktree", kind: "implement", phase: "running", childPid: alive.pid });
+    slotFile(t, alive.pid!);
     const calls = s.execCalls().length;
     const resume = () => delegate({ cwd: s.root, resumeTaskId: t.taskId, env: { ...s.env, FAKE_WRITE: APP_EDIT }, authPaths: s.authPaths });
     const refused = await resume();
@@ -108,7 +124,22 @@ describe("retomada", () => {
   });
 });
 
+it("vaga de executor cujo fim já foi visto não prende a retomada, mesmo com o PID em uso", async () => {
+  s = makeSandbox();
+  const other = sleeper();
+  await once(other, "spawn");
+  const t = await crashed({ bridge: deadPid()!, child: other.pid!, childExited: true });
+  slotFile(t, other.pid!);
+  const out = await delegate({ cwd: s.root, resumeTaskId: t.taskId, env: { ...s.env, FAKE_WRITE: APP_EDIT }, authPaths: s.authPaths });
+  assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
+});
+
 describe("aceite", () => {
+  it("comando que muda o bit de execução reprova", { skip: !POSIX && "modo de arquivo é POSIX" }, async () => {
+    s = makeSandbox();
+    const out = await run(baseRequest("claude", { isolation: "worktree", acceptance: accept('require("fs").chmodSync("src/app.ts",0o755)') }), { FAKE_WRITE: APP_EDIT });
+    assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
+  });
   for (const isolation of ["worktree", "in-place"] as const) it(`comando que altera arquivo já conferido reprova (${isolation})`, async () => {
     s = makeSandbox();
     const out = await run(baseRequest("claude", { isolation, acceptance: accept('require("fs").appendFileSync("src/app.ts","// formatado\\n")') }), { FAKE_WRITE: APP_EDIT });
@@ -129,7 +160,9 @@ it("accept espera a trava do apply e não apaga a marca de aplicado", async () =
   const id = String(out.summary.taskId);
   assert.equal(withAdmission(s.root, () => { try { return acceptTask(s.root, id, true, "", s.env).ok; } catch (e) { return (e as Error).message.includes("aguardando lock"); } }), true);
   assert.equal(task(id).accepted ?? null, null, "nada gravado sem a trava");
-  assert.equal(acceptTask(s.root, id, true, "ok", s.env).ok, true);
+  assert.equal(acceptTask(s.root, id, true, "password='lua cheia 2026!' ok", s.env).ok, true);
+  const run_ = new Store(s.root).loadRun(String(out.summary.runId))!;
+  assert.doesNotMatch(JSON.stringify([run_.decisions, task(id).accepted]), /lua|cheia/, "a nota é redigida nos dois registros");
 });
 
 it("aceite que mexe em arquivo protegido reprova; em arquivo já sujo fora do escopo, avisa", async () => {
@@ -171,13 +204,30 @@ describe("estado do git", () => {
   });
   it("arquivo novo sem permissão de leitura e repositório aninhado contam como mudança", { skip: !POSIX && "modo de arquivo é POSIX" }, () => {
     s = makeSandbox();
-    const before = captureState(s.root, []);
+    const before = captureState(s.root, []), scoped = captureState(s.root, ["chave.pem"]);
     s.write("chave.pem", "x");
     chmodSync(join(s.root, "chave.pem"), 0);
     s.write("aninhado/a.txt", "x");
     s.git("init", "-q", "aninhado");
     assert.deepEqual(diffStates(s.root, before, []).created, ["aninhado/", "chave.pem"]);
+    assert.deepEqual(diffStates(s.root, scoped, ["chave.pem"]).created, ["aninhado/", "chave.pem"], "alvo declarado que ainda não existia");
     assert.deepEqual(diffStates(s.root, captureState(s.root, []), []).changed, [], "já existia antes");
+  });
+  it("repositório aninhado criado no escopo não passa: o conteúdo não é conferível", async () => {
+    s = makeSandbox();
+    const git = { "src/novo/.git/HEAD": "ref: refs/heads/main\n", "src/novo/.git/config": "[core]\n\trepositoryformatversion = 0\n", "src/novo/.git/objects/x": "", "src/novo/.git/refs/x": "", "src/novo/chave.pem": "x" };
+    const out = await run(baseRequest("claude", { isolation: "in-place", scope: { allowedPaths: ["src/"] } }), { FAKE_WRITE: JSON.stringify({ ...JSON.parse(APP_EDIT), ...git }) });
+    assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
+    assert.match(String(out.summary.outcome), /violação de escopo: .*src\/novo\//);
+  });
+  it("índice ilegível: recusa com motivo, sem lançar, e diff que falha não parece completo", async () => {
+    s = makeSandbox();
+    writeFileSync(join(s.root, ".git", "index"), "corrompido");
+    const out = await run(baseRequest("claude", { adaptive: true, scope: { allowedPaths: ["src/"] } }), { FAKE_ADAPTIVE_CATALOG: "1" });
+    assert.ok(["blocked", "rejected"].includes(String(out.summary.state)), JSON.stringify(out.summary));
+    if (!POSIX) return;
+    chmodSync(join(s.root, "src", "util.ts"), 0);
+    assert.match(diffAgainstSnapshot(s.root, join(s.tmp, "snap"), ["src/util.ts"]), /diff não gerado/);
   });
   for (const file of [".git/index", ".git/HEAD"]) it(`${file} corrompido pelo executor não aprova a tarefa`, async () => {
     s = makeSandbox();
@@ -195,6 +245,15 @@ it("variável de cobrança em caixa mista nas settings do Claude é conflito no 
   assert.match(win, /ANTHROPIC_API_KEY/);
   assert.match(win, /ANTHROPIC_BASE_URL/);
   assert.deepEqual(claudeSettingsConflicts(s.authPaths, s.env, false, "user", "linux").conflicts, []);
+});
+
+it("no Windows, a pasta de config é achada em qualquer caixa", () => {
+  assert.equal(childEnv({ Claude_Config_Dir: "C:\\x" }, {}, "win32").env.CLAUDE_CONFIG_DIR, "C:\\x");
+  assert.equal(childEnv({ Claude_Config_Dir: "/x" }, {}, "linux").env.CLAUDE_CONFIG_DIR, undefined);
+});
+
+it("id vazio não cai no último run", () => {
+  for (const argv of [["handoff", "--to", "codex", "--run-id="], ["status", "--run-id", ""], ["apply", "--task-id="]]) assert.throws(() => parseArgs(argv), /requer um valor/);
 });
 
 it("no Windows, uma grafia com proxy local não esconde outra com endereço externo", () => {
@@ -215,6 +274,8 @@ it("texto que termina em nome de segredo não quebra o registro nem engole o viz
 });
 
 it("segredo entre aspas sai inteiro, com espaço, vírgula, aspas ou barra", () => {
+  assert.equal(redact("password='lua cheia' fim"), "password=<redacted> fim");
+  assert.equal(redact(`password="${"a b".repeat(3_000_000)}" fim`), 'password="<redacted>" fim');
   for (const secret of ["lua cheia 2026!", "segredo restante", "a, b, c", 'tem "aspas" dentro', "barra \\ no meio", "abc"]) {
     const parts = secret.split(/[^\p{L}\d]+/u).filter((w) => w.length > 2);
     const event = { type: "tool", password: secret, depois: "visível", inner: JSON.stringify({ client_secret: secret, fim: 1 }) };
@@ -238,6 +299,9 @@ it("cota que esgota sem informar reset não herda um reset vencido", () => {
   save(future);
   observeTaskQuota(store, "codex", outcome);
   assert.equal(quotaStates(store).codex?.resetsAt, future, "reset futuro continua valendo");
+  saveQuota(store, "claude", { status: "warning", usedPercent: 95, resetsAt: future, observedAt: past, source: "manual", affectedModels: null });
+  observeTaskQuota(store, "claude", { errorKind: "quota", rateLimit: { status: "rejected" } } as unknown as Parameters<typeof observeTaskQuota>[2]);
+  assert.equal(quotaStates(store).claude?.resetsAt, future, "evento sem reset não apaga o conhecido");
 });
 
 it("qualityBudgetAuthorized só aceita booleano", () => {
@@ -275,4 +339,28 @@ setInterval(() => {}, 1000);
   const deadline = Date.now() + 15_000;
   while (isPidAlive(pid) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
   assert.equal(isPidAlive(pid), false);
+});
+
+it("descendente que herda a saída do Claude não prende o duo", { skip: !POSIX && "grupo de processos é POSIX" }, () => {
+  s = makeSandbox();
+  const bin = join(s.tmp, "deixa-filho.mjs"), pidFile = join(s.tmp, "pid"), host = join(s.tmp, "host.mjs");
+  writeFileSync(bin, `import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+if (!process.argv.includes("stream-json")) { console.log("9.9.9"); process.exit(0); }
+process.stdin.once("data", () => {
+  const filho = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: ["ignore", "inherit", "ignore"], detached: true });
+  writeFileSync(${JSON.stringify(pidFile)}, String(filho.pid));
+  process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", response: { models: [] } } }) + "\\n", () => process.exit(0));
+});
+`);
+  s.config({ executors: { claude: { command: ["node", bin] } } });
+  const mod = (p: string) => JSON.stringify(new URL(p, import.meta.url).href);
+  writeFileSync(host, `import { discover } from ${mod("../src/adapters/catalog.js")};
+import { loadConfig } from ${mod("../src/config.js")};
+await discover(loadConfig(${JSON.stringify(s.root)}), ${JSON.stringify(s.root)}, process.env).catch(() => null);
+`);
+  const r = spawnSync(process.execPath, [host], { env: s.env, timeout: 30_000 });
+  try { process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL"); } catch { /* já saiu */ }
+  assert.equal(r.error, undefined);
+  assert.equal(r.status, 0, String(r.stderr));
 });

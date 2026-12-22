@@ -73,7 +73,8 @@ export function childEnv(base: NodeJS.ProcessEnv, extra: Record<string, string> 
     // PATH do filho sem entradas relativas: um `#!/usr/bin/env node` (sonda de versão, executor) acharia o node do checkout.
     // Nenhuma entrada segura: sem PATH (o execvp usa o padrão do sistema); PATH vazio valeria a pasta atual.
     if (n === "PATH" && typeof v === "string") { const safe = childPathValue(v); if (safe !== null) env[k] = safe; continue; }
-    env[k] = v;
+    // No Windows o filho acha a variável em qualquer caixa; a ponte lê pelo nome canônico para inspecionar a mesma pasta.
+    env[win && ["CLAUDE_CONFIG_DIR", "CODEX_HOME"].includes(n) ? n : k] = v;
   }
   return { env: { ...env, ...extra }, removed: removed.sort() };
 }

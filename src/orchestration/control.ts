@@ -11,7 +11,7 @@ import { redact } from "../redact.js";
 import { inScope, isDenied, mayWrite, validateScope } from "../permissions/scope.js";
 import { TRANSITIONS, canTransition, isTerminal, transition } from "../state/machine.js";
 import { processStartTime, startedAfterReservation } from "../state/process-identity.js";
-import { recoverSlotsLocked, withAdmission } from "../state/slots.js";
+import { activeSlots, recoverSlotsLocked, withAdmission } from "../state/slots.js";
 import { present, removeWithRetry, Store } from "../state/store.js";
 import { driftNeedsSettling, driftOutstanding, executorMaybeAlive, finishDrift, recordChildExit, childSignalable } from "./drift-check.js";
 import type { Task } from "../state/types.js";
@@ -159,6 +159,14 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     // sinaliza nada com a cópia velha: o cancelamento sai incompleto.
     const task = load(listed);
     if (!task) { skipped.push(listed); continue; }
+    // A ponte grava o PID na vaga antes de gravá-lo na task: se caiu entre os dois, só a vaga sabe do executor.
+    if (!task.pids.child && !isTerminal(task.state)) {
+      const slot = activeSlots(projectRoot).find((s) => s.taskId === task.taskId && s.childPid);
+      if (slot?.childPid) {
+        task.pids = { ...task.pids, child: slot.childPid, ...(slot.childStartedAt ? { childStartedAt: slot.childStartedAt } : {}) };
+        save(task);
+      }
+    }
     // PID de executor já visto morto pode ter sido reaproveitado (no Windows, taskkill /T mataria outra árvore)
     if (task.pids.child && !task.pids.childExited) {
       // processo principal já saiu (Windows): o número pode ser de outro e os descendentes não são vistos; sem sinal,
@@ -174,7 +182,7 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     const fresh = load(task.taskId);
     if (!fresh) { skipped.push(task.taskId); continue; } // ilegível depois do sinal: segue com as demais, cancel incompleto
     // PID gravado pelo spawn depois da primeira leitura: o executor (destacado no POSIX) sobreviveria à ponte morta.
-    if (!task.pids.child && fresh.pids.child && childSignalable(fresh.pids) && isPidTreeAlive(fresh.pids.child) && !killPidTree(fresh.pids.child, "SIGKILL") && isPidTreeAlive(fresh.pids.child)) unstopped.push(fresh.taskId);
+    if (!task.pids.child && fresh.pids.child && childSignalable(fresh.pids) && isPidTreeAlive(fresh.pids.child) && !reused(fresh.pids.child, fresh.pids.childStartedAt) && !killPidTree(fresh.pids.child, "SIGKILL") && isPidTreeAlive(fresh.pids.child)) unstopped.push(fresh.taskId);
     // conferência pós-tarefa antes de limpar o PID: o fim confirmado do executor é a prova que ela precisa
     if (driftNeedsSettling(fresh) && !(fresh.pids.bridge && isPidAlive(fresh.pids.bridge))) {
       try { finishDrift(store, fresh, env, { executorAlive: executorMaybeAlive(fresh.pids.child, fresh.pids.childExited, fresh.pids.leaderExited), recovery: true }); }
@@ -696,6 +704,7 @@ function acceptAdmitted(projectRoot: string, taskId: string, accepted: boolean, 
   const task = store.findTask(taskId);
   if (!task) return { ok: false, message: `task não encontrada: ${taskId}` };
   if (!isTerminal(task.state)) return { ok: false, message: `task ainda não terminou (estado: ${task.state})` };
+  note = redact(note); // vai para a task e para as decisões do run
   if (accepted && task.state !== "succeeded") return { ok: false, message: "só tasks succeeded podem ser aceitas; registre --reject com a justificativa" };
   task.accepted = { at: new Date().toISOString(), accepted, note };
   store.saveTask(task);

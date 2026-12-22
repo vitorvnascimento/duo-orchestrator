@@ -272,11 +272,11 @@ function claudeInitialize(resolved: Resolved & { ok: true }, env: NodeJS.Process
       clearTimeout(timer);
       child.stdin.end();
       setTimeout(() => {
-        if (child.exitCode !== null || child.signalCode !== null) return;
-        child.kill("SIGINT");
-        // Quem ignora o SIGINT seguraria o duo aberto para sempre.
+        const running = () => child.exitCode === null && child.signalCode === null;
+        if (running()) child.kill("SIGINT");
+        // Quem ignora o SIGINT, ou um descendente que herdou a saída, seguraria o duo aberto para sempre.
         setTimeout(() => {
-          if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          if (running()) child.kill("SIGKILL");
           child.stdout.destroy();
         }, 2000).unref();
       }, 3000).unref();

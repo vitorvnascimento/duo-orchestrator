@@ -465,7 +465,7 @@ export async function delegate(opts: DelegateOptions): Promise<DelegateOutcome> 
     // A ponte grava o PID na vaga antes de gravá-lo na task: se caiu entre os dois, só a vaga sabe que o executor vive.
     const held = activeSlots(projectRoot).find((slot) => chain!.attempts.some((a) => a.taskId === slot.taskId));
     if (held) {
-      return invalid(`uma tentativa anterior (${held.taskId}) ainda ocupa a vaga de executor${held.childPid ? ` (pid ${held.childPid})` : ""}; confira se o executor terminou e, se a vaga ficou órfã, libere-a (veja o nonce em duo doctor) antes de retomar`);
+      return invalid(`uma tentativa anterior (${held.taskId}) ainda ocupa a vaga de executor${held.childPid ? ` (pid ${held.childPid})` : ""}; espere ele terminar, encerre com duo cancel --run-id ${run.runId} ou, se for uma reserva órfã, libere pelo nonce do duo doctor`);
     }
     // Conferência pós-tarefa da tentativa anterior com o PID dela (a admissão zera o PID): termina antes da nova.
     if (driftNeedsSettling(task)) {
@@ -1629,7 +1629,10 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
     // O aceite roda código do projeto por minutos: o cancelamento continua valendo, e o que ele mudar no disco
     // depois da conferência faria o patch guardado ser diferente do código testado.
     const abort = new AbortController(), watch = watchCancel(abort);
-    const files = verification.filesChangedActual, hashes = () => files.map((rel) => hashPath(join(execCwd, rel)));
+    const files = verification.filesChangedActual, hashes = () => files.map((rel) => {
+      const abs = join(execCwd, rel); // bit de execução também vai no patch
+      return `${hashPath(abs)}:${(lstatSync(abs, { throwIfNoEntry: false })?.mode ?? 0) & 0o111}`;
+    });
     try {
       const before = hashes(), state = captureState(execCwd, []);
       verification.acceptance = await runAcceptance(task.acceptanceCommands, cfg, execCwd, childEnv(env, { DUO_DEPTH: "1" }).env,
@@ -1810,7 +1813,8 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
           return info ? [{ path: rel, ...info }] : [];
         })
       : undefined;
-  const outOfScope = readOnly ? changed : changed.filter((x) => !mayWrite(x, entries) && !deniedTouched.includes(x));
+  // Repositório novo dentro do projeto aparece só como "pasta/": o conteúdo não pode ser conferido, então não passa.
+  const outOfScope = readOnly ? changed : changed.filter((x) => (x.endsWith("/") || !mayWrite(x, entries)) && !deniedTouched.includes(x));
   const claimed = new Set([...(outcome.report?.filesChanged ?? []).map((p) => normalizeClaimed(execCwd, p)), ...placedByBridge]);
   const actual = new Set(changed);
   const claimsMismatch = [

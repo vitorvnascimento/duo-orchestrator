@@ -12,8 +12,10 @@ const PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
-  new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?:[^"\\\n]|\\.)+(?=")`, "gi"),
-  new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?:[^"\\\n]|\\\\(?:\\\\|\\"|[^"\\]))+(?=\\")`, "gi"),
+  // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
+  new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
+  new RegExp(String.raw`(${SECRET_NAME}'?\s*[:=]\s*')(?!')[^'\\\n]*(?:\\.[^'\\\n]*)*(?=')`, "gi"),
+  new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
   new RegExp(String.raw`("?${SECRET_NAME}"?\s*[:=]\s*"?)[^"\s,}\\]{6,}`, "gi"),
 ];
 

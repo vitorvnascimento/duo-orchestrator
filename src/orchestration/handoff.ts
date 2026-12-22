@@ -4,10 +4,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrainProvider } from "../config.js";
 import { dirtyPaths, headCommit, noHooks } from "../git.js";
+import { redact } from "../redact.js";
 import { Store } from "../state/store.js";
 
 export function writeHandoff(projectRoot: string, to: BrainProvider, runId: string | undefined, next: string | undefined): { path: string; content: string } {
   noHooks(projectRoot); // recusa lança: sem ela, HEAD e mudanças pendentes sairiam vazios no handoff
+  if (next) next = redact(next);
   const store = new Store(projectRoot);
   const runs = store.listRuns();
   const run = runId ? store.loadRun(runId) : runs[runs.length - 1] ?? null;

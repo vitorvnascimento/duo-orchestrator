@@ -97,8 +97,10 @@ export function deriveTags(projectRoot: string, entries: (Pick<ScopeEntry, "rel"
         }
       }
     }
-    if (e.isDir || e.rel === ".") for (const f of listFiles(projectRoot, [e.rel]).slice(0, 2000)) add(f);
-    else add(e.rel);
+    if (e.isDir || e.rel === ".") {
+      try { for (const f of listFiles(projectRoot, [e.rel]).slice(0, 2000)) add(f); }
+      catch { if (includeSensitive) sensitive.add("security: inspeção incompleta do escopo"); } // quem delega confere o Git de novo e bloqueia com o motivo
+    } else add(e.rel);
   }
   return [...sensitive, ...[...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k)];
 }

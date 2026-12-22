@@ -89,7 +89,8 @@ export function parseCodexQuota(raw: unknown, models: ModelInfo[], warn = 90, no
 
 export function observeTaskQuota(store: Store, provider: Provider, outcome: ParsedOutcome, model: string | null = null): void {
   const rl = outcome.rateLimit;
-  if (rl && provider === "claude") {
+  // Com erro de cota, só a gravação de baixo: esta apagaria o reset futuro já conhecido.
+  if (rl && provider === "claude" && outcome.errorKind !== "quota") {
     saveQuota(store, provider, { status: rl.status === "allowed" ? "ok" : rl.status === "allowed_warning" ? "warning" : rl.status ? "exhausted" : "unknown",
       usedPercent: null, resetsAt: iso(rl.resetsAt), observedAt: new Date().toISOString(), source: "claude-rate-limit-event", affectedModels: null });
   }

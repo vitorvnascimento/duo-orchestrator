@@ -66,6 +66,8 @@ export function parseArgs(argv: string[]): Args {
       }
     } else out._.push(a);
   }
+  // Id vazio (variável de shell sem valor) cairia no último run ou em "todos".
+  for (const k of ["run-id", "task-id", "resume"]) if (typeof out.flags[k] === "string" && !out.flags[k].trim()) throw new Error(`--${k} requer um valor`);
   return out;
 }
 

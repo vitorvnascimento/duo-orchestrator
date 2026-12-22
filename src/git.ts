@@ -196,10 +196,12 @@ export function hashPathStrict(abs: string, maxBytes = Infinity): { hash: string
 
 export type TreeState = {
   head: string | null;
-  /** rel -> sha256 (null = inexistente) para arquivos do escopo e arquivos sujos. */
+  /** rel -> sha256 (null = inexistente; "unreadable" = existe, mas sem leitura ou não é arquivo) para arquivos do escopo e arquivos sujos. */
   hashes: Record<string, string | null>;
   scopeFiles: string[];
 };
+
+const stateHash = (abs: string): string | null => hashPath(abs) ?? (lstatSync(abs, { throwIfNoEntry: false }) ? "unreadable" : null);
 
 export function captureState(root: string, scopeRels: string[]): TreeState {
   // Só se delega e aplica dentro de um repositório: sem ele aqui, alguém removeu o .git no meio do caminho.
@@ -212,7 +214,7 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   for (const r of scopePaths) if (!scopeFiles.includes(r) && !existsSync(join(root, r))) scopeFiles.push(r);
   const keys = new Set([...scopeFiles, ...dirtyPaths(root)]);
   const hashes: Record<string, string | null> = {};
-  for (const k of keys) hashes[k] = hashPath(join(root, k));
+  for (const k of keys) hashes[k] = stateHash(join(root, k));
   return { head: headCommit(root), hashes, scopeFiles };
 }
 
@@ -226,12 +228,10 @@ export function diffStates(root: string, before: TreeState, scopeRels: string[])
   const deleted: string[] = [];
   for (const k of [...keys].sort()) {
     const a = k in before.hashes ? before.hashes[k] : hashPathIfClean(root, k, before);
-    const b = k in after.hashes ? after.hashes[k] : hashPath(join(root, k));
-    // Caminho novo que existe mas não dá para ler (sem permissão, repositório aninhado) também é mudança.
-    const unreadable = a === null && b === null && !(k in before.hashes) && lstatSync(join(root, k), { throwIfNoEntry: false }) !== undefined;
-    if (a === b && !unreadable) continue;
+    const b = k in after.hashes ? after.hashes[k] : stateHash(join(root, k));
+    if (a === b) continue;
     changed.push(k);
-    if (a === null && (b !== null || unreadable)) created.push(k);
+    if (a === null && b !== null) created.push(k);
     if (a !== null && b === null) deleted.push(k);
   }
   return { changed, created, deleted };
@@ -286,6 +286,10 @@ export function diffAgainstSnapshot(root: string, snapshotDir: string, rels: str
     const hasBefore = existsSync(before);
     const hasAfter = existsSync(after);
     const r = git(root, ["diff", "--no-index", "--no-color", "--", hasBefore ? before : empty, hasAfter ? after : empty]);
+    if (r.error || (r.code !== 0 && r.code !== 1)) { // 1 = há diferença; o resto é falha, e um diff cortado pareceria completo
+      chunks.push(`diff --git a/${rel} b/${rel}\n(diff não gerado: ${(r.error ?? r.stderr).trim().slice(0, 200)})`);
+      continue;
+    }
     const body = r.stdout.split("\n");
     const hunkStart = body.findIndex((l) => l.startsWith("@@") || l.startsWith("Binary files"));
     if (hunkStart === -1) continue;
