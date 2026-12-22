@@ -243,7 +243,11 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   const hashes: Record<string, string | null> = {};
   // shortcut: vê repositório aninhado que aparece ou troca de commit, não o que muda dentro dele (o git() ignora o conteúdo
   // para não rodar os filtros dele); comparar os arquivos sem o Git se delegar em projeto com submódulo pesar.
-  for (const k of new Set([...scopeFiles, ...dirtyPaths(root)])) hashes[k] = stateHash(join(root, k));
+  const dirty = dirtyPaths(root);
+  // Nome fora de UTF-8 chega trocado por U+FFFD: não acha o arquivo no disco nem no índice, e a mudança sumiria.
+  const garbled = dirty.find((k) => k.includes("\uFFFD"));
+  if (garbled) throw new Error(`nome de arquivo alterado que não é UTF-8 válido, impossível de conferir: ${garbled}`);
+  for (const k of new Set([...scopeFiles, ...dirty])) hashes[k] = stateHash(join(root, k));
   const absent = Object.keys(hashes).filter((k) => hashes[k] === null), links = gitlinks(root, absent);
   for (const k of absent) if (k.endsWith("/") || links.has(k)) hashes[k] = `repo:${links.get(k) ?? ""}:${nestedHead(join(root, k))}`;
   return { head: headCommit(root), hashes, scopeFiles };
@@ -272,7 +276,10 @@ export function diffStates(root: string, before: TreeState, scopeRels: string[])
 // Se agora aparece como sujo, mudou: o sentinela nunca coincide com um hash.
 function hashPathIfClean(root: string, rel: string, before: TreeState): string | null {
   if (!before.head) return null;
-  return git(root, ["cat-file", "-e", `${before.head}:${rel}`]).ok ? "clean-at-head" : null;
+  // ls-tree, não cat-file: o commit de um submódulo não existe neste repositório e pareceria ausente.
+  const r = git(root, ["ls-tree", "-z", "--full-tree", before.head, "--", rel]);
+  if (!r.ok) throw new Error(`não foi possível ler ${rel} no commit de base: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
+  return r.stdout ? "clean-at-head" : null;
 }
 
 /** Copia os arquivos do escopo para permitir diff exato do que o executor mudou (preserva alterações prévias). */

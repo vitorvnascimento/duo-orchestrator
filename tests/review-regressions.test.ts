@@ -313,6 +313,12 @@ describe("estado do git", () => {
     writeFileSync(join(s.root, "novos", "a.txt"), "x");
     assert.deepEqual(diffStates(s.root, before, ["novos"]).changed, ["novos/a.txt"]);
   });
+  it("mudança em caminho que não é UTF-8 é recusada, não ignorada", () => {
+    s = makeSandbox();
+    const entry = Buffer.concat([Buffer.from(`160000 ${"a".repeat(40)}\tsub-`), Buffer.from([0xff, 0])]);
+    execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: s.root, input: entry, stdio: ["pipe", "pipe", "pipe"] });
+    assert.throws(() => captureState(s.root, ["src"]), /não é UTF-8/);
+  });
   it("submódulo removido dentro do escopo reprova", async () => {
     s = makeSandbox();
     const g = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: s.root, stdio: "pipe" });
@@ -321,6 +327,14 @@ describe("estado do git", () => {
     const out = await run(baseRequest("claude", { isolation: "in-place", scope: { allowedPaths: ["src/"] } }), { FAKE_WRITE: APP_EDIT, FAKE_GIT: JSON.stringify(["rm", "-q", "--cached", "src/sub"]) });
     assert.equal(out.summary.state, "failed", JSON.stringify(out.summary));
     assert.match(String(out.summary.outcome), /violação de escopo: .*src\/sub/);
+    // Fora do escopo e limpo (pasta presente, sem clone): a remoção também aparece.
+    g("update-index", "--add", "--cacheinfo", `160000,${"b".repeat(40)},fora`);
+    mkdirSync(join(s.root, "fora"));
+    g("commit", "-q", "-m", "outro submódulo");
+    const before = captureState(s.root, ["src/app.ts"]);
+    assert.equal("fora" in before.hashes, false);
+    g("rm", "-q", "--cached", "fora");
+    assert.ok(diffStates(s.root, before, ["src/app.ts"]).deleted.includes("fora"));
   });
   it("índice ilegível: recusa com motivo, sem lançar, e diff que falha não parece completo", async () => {
     s = makeSandbox();
