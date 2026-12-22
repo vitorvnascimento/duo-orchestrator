@@ -109,7 +109,8 @@ describe("catálogo: fallbacks", () => {
 
   it("app-server que não responde expira, é encerrado e cai para o fallback", async () => {
     const s = fresh();
-    const cx = (await disc(s, { FAKE_APPSERVER: "hang" }, null, { appServerTimeoutMs: 500 })).providers.codex;
+    // 5 s: em máquina carregada o app-server falso leva mais de 500 ms para subir e registrar o pid.
+    const cx = (await disc(s, { FAKE_APPSERVER: "hang" }, null, { appServerTimeoutMs: 5000 })).providers.codex;
     assert.equal(cx.sourceKind, "codex-debug-models");
     assert.match(cx.attempts?.[0] ?? "", /sem resposta/);
     const pid = s.log().find((e) => e.cmd === "app-server")?.pid as number;
