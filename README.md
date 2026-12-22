@@ -16,7 +16,7 @@ Claude Code, Codex and Gemini work on the same task, and each part goes to the m
 
 | Latest release | License | Runs on | Runtime dependencies |
 | --- | --- | --- | --- |
-| [v0.7.4](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.4) | [MIT](LICENSE) | macOS and Windows (Linux untested) | none |
+| [v0.7.5](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.5) | [MIT](LICENSE) | macOS and Windows (Linux untested) | none |
 
 ## What it does
 
@@ -115,7 +115,7 @@ To update, run `git pull`, `npm ci --include=optional`, `npm run build` and `npm
 **Option 2: release package** (no build step)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ These steps run in order, inside a project that is a Git repository.
 
 ## Tested
 
-v0.7.4 was tested on macOS and Windows on December 20, 2026 with Claude Code 2.1.353, Codex CLI 0.179.0 and `agy` 1.6.1.
+v0.7.5 was tested on macOS on December 21, 2026 with Claude Code 2.1.354, Codex CLI 0.179.0 and `agy` 1.6.1. Windows was last tested with v0.7.4.
 
-- macOS: 1545 offline tests with 0 failures, 17 of 17 real end-to-end delegations, 23 of 23 Gemini checks on `agy` 1.6.1 counting a same-day retest, a 100/100 quality score, and the reported bug rerun for real: Gemini creating files in a new folder declared as `neon/`.
-- Windows: 1490 offline tests with 0 failures (186 skipped), 35 of 35 Gemini checks on `agy` 1.6.1, and the same new-folder delegation succeeded and was applied.
+- macOS: 1547 offline tests with 0 failures, 17 of 17 real end-to-end delegations, 23 of 23 Gemini checks on `agy` 1.6.1 counting two same-day retests, and a 100/100 quality score. Opus 5.6 and Sonnet 5.6 were confirmed as executors.
+- Windows (v0.7.4, December 20, 2026): 1490 offline tests with 0 failures (186 skipped) and 35 of 35 Gemini checks on `agy` 1.6.1.
 
 Evidence is in [docs/evidencias/](docs/evidencias/) and the history in [CHANGELOG.md](CHANGELOG.md).
 

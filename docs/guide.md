@@ -20,7 +20,7 @@ Claude (Opus 5.6, brain)  ── writes the HTML/CSS
                                   effective model gpt-6-astra (from Codex's own session log)
 ```
 
-> **Status (December 20, 2026):** **v0.7.4 is the latest public release.** New in 0.7.4: a scope entry with a trailing slash for a folder that does not exist yet (`"neon/"`) is a folder target, so Gemini and Claude executors can create files inside it (it used to be typed as a file and the Gemini gate refused every file inside; seen with `gemini-4-neon-xhigh`); the duo creates that folder before `agy` starts, and the same path declared as file and as folder is refused. Builds from source use TypeScript 7.1.2 (`npm ci --include=optional`, macOS 13+, 64-bit Node on Windows; older systems use the release package). The Process Monitor read trace (F5) is retired from the Windows Gemini battery. Tested with Claude Code 2.1.353, Codex CLI 0.179.0 and `agy` 1.6.1: macOS offline suite 1545 tests, 0 fail; real E2E 17/17; Gemini 23/23 counting a retest; quality 100/100; Windows offline suite 1490 tests, 0 fail, Gemini battery 35/35; the new-folder case passed for real on both. Gemini images need `agy` 1.5.30, 1.5.31, 1.5.32 or 1.6.1. `agy` writes JPEG: give Gemini a `.jpg` target, or use Codex for PNG ([CHANGELOG.md](../CHANGELOG.md), [docs/evidencias/](evidencias/)). Linux remains untested.
+> **Status (December 21, 2026):** **v0.7.5 is the latest public release.** New in 0.7.5: the default Claude executor is Opus 5.6, and adaptive selection uses Sonnet 5.6 for standard work; both need Claude Code 2.1.354 or newer (with 2.1.353 adaptive selection falls back to the 5.5 models). Tested on macOS with Claude Code 2.1.354, Codex CLI 0.179.0 and `agy` 1.6.1: offline suite 1547 tests, 0 fail; real E2E 17/17; Gemini 23/23 counting retests; quality 100/100. Windows was last tested with v0.7.4 (offline suite 0 fail, Gemini 35/35). Gemini images need `agy` 1.5.30, 1.5.31, 1.5.32 or 1.6.1. `agy` writes JPEG: give Gemini a `.jpg` target, or use Codex for PNG ([CHANGELOG.md](../CHANGELOG.md), [docs/evidencias/](evidencias/)). Linux remains untested.
 
 ## What the project is and is not
 
@@ -72,18 +72,18 @@ Building from source uses TypeScript 7's native compiler, an optional dependency
 
 **Option 2 — prebuilt release package (no compilation):**
 
-These downloads install **v0.7.4**, the latest published version.
+These downloads install **v0.7.5**, the latest published version.
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz
 duo --version
 ```
 
 Or download with the GitHub CLI and install the local file:
 
 ```bash
-gh release download v0.7.4 -R vitorvnascimento/duo-orchestrator -p "*.tgz"
-npm install -g ./duo-orchestrator-0.7.4.tgz
+gh release download v0.7.5 -R vitorvnascimento/duo-orchestrator -p "*.tgz"
+npm install -g ./duo-orchestrator-0.7.5.tgz
 ```
 
 Without `npm link` or a global installation, use `node /caminho/duo-orchestrator/dist/src/cli/main.js` instead of `duo`. **Removal:** `npm uninstall -g duo-orchestrator` (or `npm unlink -g duo-orchestrator`).
@@ -93,7 +93,7 @@ Without `npm link` or a global installation, use `node /caminho/duo-orchestrator
 `duo` notifies you when a new version is released: at most once a day, in the background, it checks this repository's latest public GitHub release and, if a newer version exists, prints a terminal message (stderr, without interfering with `--json` output):
 
 ```text
-duo: nova versão 0.7.4 disponível (instalada: 0.7.3). Novidades: https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.4
+duo: nova versão 0.7.5 disponível (instalada: 0.7.4). Novidades: https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.5
      Atualize com: duo update --apply   (desligar aviso: DUO_NO_UPDATE_CHECK=1)
 ```
 
@@ -175,7 +175,7 @@ Tips:
 
 **Supported since 0.6.1, with every executor since 0.6.4.** Claude Code, Codex and Gemini run as executors on Windows, and Claude or Codex as the brain. On 2026-12-05, real delegations Claude -> Codex, Claude -> Gemini (followed by `duo apply`) and Codex -> Claude all `succeeded` on a Windows PC, and `npm test` passed with 0 failures (1219 pass, 168 skipped; mostly macOS-only tests, not exercised there). On 2026-12-15 (0.7.0), `npm test` passed there with 0 failures (1290 pass, 186 skipped) and a Claude brain delegated an image to Gemini and applied it. Gemini details are in [Gemini executor](#gemini-executor-opt-in).
 
-- **Update:** with a global npm install, `duo update --apply` (0.6.2 or newer). On 0.6.1 or older, once by hand: `npm install -g --ignore-scripts https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz`. A clone updates with the Option 1 commands.
+- **Update:** with a global npm install, `duo update --apply` (0.6.2 or newer). On 0.6.1 or older, once by hand: `npm install -g --ignore-scripts https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz`. A clone updates with the Option 1 commands.
 - **Claude executor (fixed in 0.6.4):** Claude Code compares Windows paths in POSIX form, so the duo writes its permission rules as `//c/Users/...`. Before 0.6.4 the Claude executor could not write anything on Windows.
 - **Your user hooks also run in the Claude executor** (it loads only user settings). A hook in `~/.claude/settings.json` that blocks writes or commands makes the delegation fail; a hook that only rejects the first attempt does not, because the executor retries.
 
@@ -418,8 +418,9 @@ Every persisted file undergoes secret redaction. Reasoning text (`reasoning` in 
 
 | Item | Status |
 | --- | --- |
-| Public release | **v0.7.4**, latest published package; download links above point to it |
-| v0.7.4 | **Published (2026-12-20)**: new folder with a trailing slash in scope is a folder target (Gemini gate fix, folder created before `agy`); folder targets stay folders through verification, `duo apply` and resume; TypeScript 7.1.2 for source builds; F5 retired; macOS offline suite 1545 tests, 0 fail; real E2E 17/17; Gemini 23/23; quality 100/100; Windows 1490 tests, 0 fail, Gemini 35/35; tested with Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
+| Public release | **v0.7.5**, latest published package; download links above point to it |
+| v0.7.5 | **Published (2026-12-21)**: default Claude executor is Opus 5.6 (Claude Code 2.1.354 or newer); version reported to Codex comes from `package.json`; mod `codex-ativos` 0.1.1; macOS offline suite 1547 tests, 0 fail; real E2E 17/17; Gemini 23/23 counting retests; quality 100/100; Windows not retested |
+| v0.7.4 | Published (2026-12-20): new folder with a trailing slash in scope is a folder target (Gemini gate fix, folder created before `agy`); folder targets stay folders through verification, `duo apply` and resume; TypeScript 7.1.2 for source builds; F5 retired; macOS offline suite 1545 tests, 0 fail; real E2E 17/17; Gemini 23/23; quality 100/100; Windows 1490 tests, 0 fail, Gemini 35/35; tested with Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
 | v0.7.3 | Published (2026-12-19): Windows sandbox detection fix for approved out-of-sandbox `duo delegate` (confirmed on Windows); `agy` 1.5.32 and 1.6.1 verified on Windows, 1.6.1 on macOS; Codex skill approval wording; macOS offline suite 1538 tests, 0 fail; real E2E 17/17; quality 100/100; tested with Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
 | v0.7.2 | **Published (2026-12-17)**: `agy` 1.5.32 verified on macOS (Gemini battery 23/23 on 2026-12-16 counting the G5 and P-schedule retests; a 2026-12-17 rerun got 20/23: image quota, a browser probe not attempted, and G5, with another app running `agy` on the real profile as the likely but unconfirmed cause); macOS offline suite 1537 tests, 0 fail; real E2E 17/17; quality 100/100; tested with Claude Code 2.1.351, Codex CLI 0.178.0, `agy` 1.5.32; Windows not retested |
 | v0.7.1 | Published (2026-12-16): Codex CLI 0.178.0 compatibility (Luna effort, `tool_call`); macOS offline suite 1537 tests, 0 fail on the final code; quality 100/100 across two runs and real E2E 17/17, with the selection items rerun on the final code; real computer use with 0.178.0; tested with Claude Code 2.1.348, Codex CLI 0.178.0, `agy` 1.5.31 |
@@ -517,7 +518,7 @@ Claude (Opus 5.6, cérebro)  ── faz o HTML/CSS
                                   modelo efetivo gpt-6-astra (registro do próprio Codex)
 ```
 
-> **Estado (20 de dezembro de 2026):** **v0.7.4 é a última release pública.** Novo na 0.7.4: um item de escopo com barra no fim para uma pasta que ainda não existe (`"neon/"`) é um alvo de pasta, então os executores Gemini e Claude conseguem criar arquivos dentro dela (antes ele virava arquivo e o gate do Gemini recusava tudo lá dentro; visto com o `gemini-4-neon-xhigh`); o duo cria essa pasta antes de o `agy` começar, e o mesmo caminho declarado como arquivo e como pasta é recusado. Compilar do código usa o TypeScript 7.1.2 (`npm ci --include=optional`, macOS 13+, Node de 64 bits no Windows; sistemas mais antigos usam o pacote da release). O rastreio de leitura do Process Monitor (F5) saiu da bateria do Gemini no Windows. Testado com Claude Code 2.1.353, Codex CLI 0.179.0 e `agy` 1.6.1: suíte offline do macOS com 1545 testes, 0 falhas; E2E real 17/17; Gemini 23/23 contando um reteste; qualidade 100/100; suíte offline do Windows com 1490 testes, 0 falhas, bateria do Gemini 35/35; o caso da pasta nova passou de verdade nos dois. A imagem do Gemini exige o `agy` 1.5.30, 1.5.31, 1.5.32 ou 1.6.1. O `agy` grava JPEG: dê ao Gemini um alvo `.jpg`, ou use o Codex para PNG ([CHANGELOG.md](../CHANGELOG.md), [docs/evidencias/](evidencias/)). O Linux segue sem teste.
+> **Estado (21 de dezembro de 2026):** **v0.7.5 é a última release pública.** Novo na 0.7.5: o executor Claude padrão é o Opus 5.6, e a seleção adaptativa usa o Sonnet 5.6 nas tarefas standard; os dois exigem o Claude Code 2.1.354 ou mais novo (na 2.1.353 a seleção adaptativa volta para os modelos 5.5). Testado no macOS com Claude Code 2.1.354, Codex CLI 0.179.0 e `agy` 1.6.1: suíte offline com 1547 testes, 0 falhas; E2E real 17/17; Gemini 23/23 contando retestes; qualidade 100/100. O último teste no Windows foi o da v0.7.4 (suíte offline sem falhas, Gemini 35/35). A imagem do Gemini exige o `agy` 1.5.30, 1.5.31, 1.5.32 ou 1.6.1. O `agy` grava JPEG: dê ao Gemini um alvo `.jpg`, ou use o Codex para PNG ([CHANGELOG.md](../CHANGELOG.md), [docs/evidencias/](evidencias/)). O Linux segue sem teste.
 
 
 ## O que o projeto é e o que não é
@@ -570,18 +571,18 @@ Compilar do código usa o compilador nativo do TypeScript 7, uma dependência op
 
 **Opção 2 — pacote pronto da release (sem compilar):**
 
-Estes downloads instalam a **v0.7.4**, a última versão publicada.
+Estes downloads instalam a **v0.7.5**, a última versão publicada.
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz
 duo --version
 ```
 
 Ou baixe com o GitHub CLI e instale o arquivo local:
 
 ```bash
-gh release download v0.7.4 -R vitorvnascimento/duo-orchestrator -p "*.tgz"
-npm install -g ./duo-orchestrator-0.7.4.tgz
+gh release download v0.7.5 -R vitorvnascimento/duo-orchestrator -p "*.tgz"
+npm install -g ./duo-orchestrator-0.7.5.tgz
 ```
 
 Sem `npm link` ou instalação global, use `node /caminho/duo-orchestrator/dist/src/cli/main.js` no lugar de `duo`. **Remover:** `npm uninstall -g duo-orchestrator` (ou `npm unlink -g duo-orchestrator`).
@@ -591,7 +592,7 @@ Sem `npm link` ou instalação global, use `node /caminho/duo-orchestrator/dist/
 O `duo` avisa quando sai uma versão nova: no máximo uma vez por dia, em segundo plano, ele consulta a última release pública deste repositório no GitHub e, se houver versão mais nova, mostra no terminal (stderr, sem atrapalhar saídas `--json`):
 
 ```text
-duo: nova versão 0.7.4 disponível (instalada: 0.7.3). Novidades: https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.4
+duo: nova versão 0.7.5 disponível (instalada: 0.7.4). Novidades: https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.5
      Atualize com: duo update --apply   (desligar aviso: DUO_NO_UPDATE_CHECK=1)
 ```
 
@@ -673,7 +674,7 @@ Dicas:
 
 **Com suporte desde a 0.6.1, e com todos os executores desde a 0.6.4.** Claude Code, Codex e Gemini rodam como executores no Windows, e Claude ou Codex como cérebro. Em 05/12/2026, as delegações reais Claude -> Codex, Claude -> Gemini (seguida de `duo apply`) e Codex -> Claude deram `succeeded` num PC com Windows, e o `npm test` passou com 0 falhas (1219 aprovados, 168 pulados; a maioria testes só do macOS, não exercitados lá). Em 15/12/2026 (0.7.0), o `npm test` passou lá com 0 falhas (1290 aprovados, 186 pulados) e um cérebro Claude delegou uma imagem ao Gemini e a integrou. Os detalhes do Gemini estão em [Executor Gemini](#executor-gemini-opcional).
 
-- **Atualizar:** com instalação global do npm, `duo update --apply` (0.6.2 ou mais nova). Na 0.6.1 ou anterior, uma vez à mão: `npm install -g --ignore-scripts https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz`. Um clone se atualiza com os comandos da Opção 1.
+- **Atualizar:** com instalação global do npm, `duo update --apply` (0.6.2 ou mais nova). Na 0.6.1 ou anterior, uma vez à mão: `npm install -g --ignore-scripts https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz`. Um clone se atualiza com os comandos da Opção 1.
 - **Executor Claude (corrigido na 0.6.4):** o Claude Code compara caminhos do Windows na forma POSIX, então o duo escreve as regras de permissão como `//c/Users/...`. Antes da 0.6.4 o executor Claude não conseguia gravar nada no Windows.
 - **Os seus hooks de usuário também rodam no executor Claude** (ele carrega só as configurações do usuário). Um hook em `~/.claude/settings.json` que bloqueia gravações ou comandos faz a delegação falhar; um hook que só recusa a primeira tentativa não faz, porque o executor tenta de novo.
 
@@ -918,8 +919,9 @@ Todo arquivo persistido passa por redação de segredos. O texto de raciocínio 
 
 | Item | Situação |
 | --- | --- |
-| Release pública | **v0.7.4**, último pacote publicado; os links de download acima apontam para ele |
-| v0.7.4 | **Publicada (20/12/2026)**: pasta nova com barra no fim no escopo é alvo de pasta (correção do gate do Gemini, pasta criada antes do `agy`); alvos de pasta continuam pasta na verificação, no `duo apply` e na retomada; TypeScript 7.1.2 para compilar do código; F5 aposentado; suíte offline do macOS com 1545 testes, 0 falhas; E2E real 17/17; Gemini 23/23; qualidade 100/100; Windows 1490 testes, 0 falhas, Gemini 35/35; testado com Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
+| Release pública | **v0.7.5**, último pacote publicado; os links de download acima apontam para ele |
+| v0.7.5 | **Publicada (21/12/2026)**: executor Claude padrão é o Opus 5.6 (Claude Code 2.1.354 ou mais novo); a versão informada ao Codex sai do `package.json`; mod `codex-ativos` 0.1.1; suíte offline do macOS com 1547 testes, 0 falhas; E2E real 17/17; Gemini 23/23 contando retestes; qualidade 100/100; Windows não retestado |
+| v0.7.4 | Publicada (20/12/2026): pasta nova com barra no fim no escopo é alvo de pasta (correção do gate do Gemini, pasta criada antes do `agy`); alvos de pasta continuam pasta na verificação, no `duo apply` e na retomada; TypeScript 7.1.2 para compilar do código; F5 aposentado; suíte offline do macOS com 1545 testes, 0 falhas; E2E real 17/17; Gemini 23/23; qualidade 100/100; Windows 1490 testes, 0 falhas, Gemini 35/35; testado com Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
 | v0.7.3 | Publicada (19/12/2026): correção da detecção do sandbox no Windows para `duo delegate` aprovado fora do sandbox (confirmada no Windows); `agy` 1.5.32 e 1.6.1 verificados no Windows, 1.6.1 no macOS; texto de aprovação da skill do Codex; suíte offline do macOS com 1538 testes, 0 falhas; E2E real 17/17; qualidade 100/100; testado com Claude Code 2.1.353, Codex CLI 0.179.0, `agy` 1.6.1 |
 | v0.7.2 | **Publicada (17/12/2026)**: `agy` 1.5.32 verificado no macOS (bateria do Gemini 23/23 em 16/12/2026 contando os retestes do G5 e do P-schedule; uma nova rodada em 17/12/2026 deu 20/23: cota de imagem, sonda de navegador não tentada e o G5, com outro app rodando o `agy` no perfil real como causa provável, não confirmada); suíte offline do macOS com 1537 testes, 0 falhas; E2E real 17/17; qualidade 100/100; testado com Claude Code 2.1.351, Codex CLI 0.178.0, `agy` 1.5.32; Windows não testado de novo |
 | v0.7.1 | Publicada (16/12/2026): compatibilidade com o Codex CLI 0.178.0 (esforço do Luna, `tool_call`); suíte offline do macOS com 1537 testes, 0 falhas no código final; qualidade 100/100 somando duas rodadas e E2E real 17/17, com os itens de seleção refeitos no código final; computer use real com o 0.178.0; testado com Claude Code 2.1.348, Codex CLI 0.178.0, `agy` 1.5.31 |

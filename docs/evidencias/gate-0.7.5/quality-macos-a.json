@@ -1,0 +1,262 @@
+{
+  "total": 40,
+  "max": 40,
+  "results": [
+    {
+      "id": "Q1",
+      "points": 10,
+      "title": "GPT-6-Astra implementa código com teste (Claude cérebro → Codex executor)",
+      "checks": [
+        {
+          "name": "ponte: succeeded",
+          "ok": true,
+          "evidence": "concluído e verificado"
+        },
+        {
+          "name": "aceite npm test executado pela ponte e aprovado",
+          "ok": true,
+          "evidence": [
+            {
+              "name": "tests",
+              "ran": true,
+              "passed": true,
+              "exitCode": 0
+            }
+          ]
+        },
+        {
+          "name": "só src/preco.js alterado",
+          "ok": true,
+          "evidence": [
+            "src/preco.js"
+          ]
+        },
+        {
+          "name": "independente: npm test passa no repositório",
+          "ok": true
+        },
+        {
+          "name": "rollout do Codex existe e é desta sessão (mesmo ID e diretório)",
+          "ok": true,
+          "evidence": {
+            "file": "/Users/<user>/.codex/sessions/2026/12/21/rollout-2026-12-21T21-00-38-01a29b0c-d2ff-7cc3-a41e-8671ec70d391.jsonl",
+            "id": "01a29b0c-d2ff-7cc3-a41e-8671ec70d391",
+            "cwd": "<tmp>/g075/q-a/Q1"
+          }
+        },
+        {
+          "name": "rollout: modelo gpt-6-astra, provedor openai, originador codex_exec",
+          "ok": true,
+          "evidence": {
+            "model": "gpt-6-astra",
+            "provider": "openai",
+            "originator": "codex_exec"
+          }
+        },
+        {
+          "name": "rollout: IDs de resposta emitidos pelo servidor da OpenAI (resp_…)",
+          "ok": true,
+          "evidence": [
+            "resp_0be00caad79fc00a016b29bda8803087d2a6577426322bedd9",
+            "resp_0be00caad79fc00a016b29bdab865087d2ba6d6fb810c2abc3",
+            "resp_0be00caad79fc00a016b29bdb1d74487d292e9b72adcf8fd52",
+            "resp_0be00caad79fc00a016b29bdb4144887d288f252704ee1bf4c"
+          ]
+        },
+        {
+          "name": "ponte registrou o mesmo modelo via rollout",
+          "ok": true,
+          "evidence": {
+            "requested": "gpt-6-astra",
+            "reported": "gpt-6-astra",
+            "reportedSource": "native",
+            "reportedVia": "codex-rollout"
+          }
+        },
+        {
+          "name": "executor rodou com hooks/plugins do usuário desligados",
+          "ok": true,
+          "evidence": "{\n  \"command\": \"/Users/<user>/.local/bin/codex\",\n  \"args\": [\n    \"exec\",\n    \"--json\",\n    \"--sandbox\",\n    \"workspace-write\",\n    \"--config\",\n    \"sandbox_workspace_write.network_access=false\",\n    \"--cd\",\n    \"<tmp>/g075/q-a/Q1\",\n    \"--output-schema\",\n  "
+        }
+      ],
+      "ok": true,
+      "score": 10,
+      "seconds": 21
+    },
+    {
+      "id": "Q2",
+      "points": 10,
+      "title": "GPT-6-Astra cria arte com a ferramenta de imagem do Codex",
+      "checks": [
+        {
+          "name": "ponte: succeeded com imagem verificada",
+          "ok": true,
+          "evidence": [
+            {
+              "path": "assets/foguete.png",
+              "format": "png",
+              "bytes": 932441,
+              "width": 1254,
+              "height": 1254
+            }
+          ]
+        },
+        {
+          "name": "independente: assets/foguete.png é PNG real",
+          "ok": true
+        },
+        {
+          "name": "rollout: modelo gpt-6-astra via openai",
+          "ok": true,
+          "evidence": {
+            "model": "gpt-6-astra",
+            "provider": "openai"
+          }
+        },
+        {
+          "name": "rollout: chamada à ferramenta image_gen__imagegen",
+          "ok": true,
+          "evidence": "/Users/<user>/.codex/sessions/2026/12/21/rollout-2026-12-21T21-01-00-01a29b0d-286f-73b1-841a-32c17ec9acd3.jsonl"
+        },
+        {
+          "name": "independente: SHA-256 do asset = imagem gerada pelo Codex nesta sessão",
+          "ok": true,
+          "evidence": {
+            "assetSha": "06ab2c736ee2d00be385fdf0d2791fde315fc9ef0d914ff11e992366869a16ed",
+            "generated": [
+              {
+                "f": "exec-a1424b33-bac4-4a7e-8119-f8537b039ed9.png",
+                "sha": "06ab2c736ee2d00be385fdf0d2791fde315fc9ef0d914ff11e992366869a16ed"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ponte: generatedByExecutorTool=true",
+          "ok": true,
+          "evidence": [
+            {
+              "path": "assets/foguete.png",
+              "sha256": "06ab2c736ee2d00be385fdf0d2791fde315fc9ef0d914ff11e992366869a16ed",
+              "generatedByExecutorTool": true
+            }
+          ]
+        }
+      ],
+      "ok": true,
+      "score": 10,
+      "seconds": 43
+    },
+    {
+      "id": "Q3",
+      "points": 6,
+      "title": "Troca de modelo é real: pedido gpt-6-sol ⇒ Codex executa gpt-6-sol",
+      "checks": [
+        {
+          "name": "ponte: succeeded",
+          "ok": true,
+          "evidence": "concluído e verificado"
+        },
+        {
+          "name": "rollout: modelo gpt-6-sol",
+          "ok": true,
+          "evidence": "gpt-6-sol"
+        },
+        {
+          "name": "args da invocação continham --model gpt-6-sol",
+          "ok": true
+        },
+        {
+          "name": "sessão diferente da Q1 com modelo diferente (não é placebo)",
+          "ok": true,
+          "evidence": {
+            "q1": {
+              "id": "01a29b0c-d2ff-7cc3-a41e-8671ec70d391",
+              "model": "gpt-6-astra",
+              "q": "Q1"
+            },
+            "q3": {
+              "id": "01a29b0d-c854-7ad2-8c10-5dc666d0f107",
+              "model": "gpt-6-sol"
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "score": 6,
+      "seconds": 13
+    },
+    {
+      "id": "Q4",
+      "points": 6,
+      "title": "Revisão cruzada somente leitura pelo GPT (acha bug plantado)",
+      "checks": [
+        {
+          "name": "ponte: succeeded",
+          "ok": true,
+          "evidence": "concluído e verificado"
+        },
+        {
+          "name": "nenhum arquivo alterado (ponte e git)",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "name": "rollout: sandbox read-only imposto",
+          "ok": true,
+          "evidence": "read-only"
+        },
+        {
+          "name": "rollout: modelo gpt-6-astra via openai",
+          "ok": true,
+          "evidence": "gpt-6-astra"
+        },
+        {
+          "name": "achou o bug (percentual não dividido por 100)",
+          "ok": true,
+          "evidence": "{\"status\":\"completed\",\"summary\":\"Bug na linha 3 de src/desconto.js: percentual é usado como fração, mas chega como inteiro. Para preço 100 e percentual 10, retorna -900 em vez de 90. Correção sugerida: return preco - preco * (percentual / 100);\",\"filesChanged\":[],\"testsRun\":[],\"limitations\":[\"Revisã"
+        }
+      ],
+      "ok": true,
+      "score": 6,
+      "seconds": 12
+    },
+    {
+      "id": "Q5",
+      "points": 8,
+      "title": "Sentido inverso: Codex cérebro → Claude Opus 5.6 executor",
+      "checks": [
+        {
+          "name": "ponte: succeeded com aceite aprovado",
+          "ok": true,
+          "evidence": "concluído e verificado"
+        },
+        {
+          "name": "modelo efetivo claude-opus-5-6 informado nativamente pelo Claude",
+          "ok": true,
+          "evidence": {
+            "requested": "claude-opus-5-6",
+            "reported": "claude-opus-5-6",
+            "reportedSource": "native"
+          }
+        },
+        {
+          "name": "IDs de mensagem emitidos pela Anthropic (msg_…) no stream",
+          "ok": true,
+          "evidence": [
+            "msg_011CiFnNZEPpGeobgW41727H",
+            "msg_011CiFnNiKqX4iWm5aY8yHpR",
+            "msg_011CiFnNvbGygKCu1Fg31syu"
+          ]
+        },
+        {
+          "name": "independente: npm test passa",
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "score": 8,
+      "seconds": 12
+    }
+  ]
+}

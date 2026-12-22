@@ -1,0 +1,987 @@
+{
+  "total": 18,
+  "max": 18,
+  "results": [
+    {
+      "id": "Q13",
+      "points": 5,
+      "title": "Descoberta atual, versões reais das CLIs e recomendações sem uso extra",
+      "checks": [
+        {
+          "name": "models --refresh --json concluiu",
+          "ok": true,
+          "evidence": ""
+        },
+        {
+          "name": "descoberta atual: claude-sonnet-5-6 é standard",
+          "ok": true,
+          "evidence": {
+            "provider": "claude",
+            "id": "claude-sonnet-5-6",
+            "aliases": [
+              "sonnet"
+            ],
+            "displayName": "Sonnet 5.6",
+            "description": "Most efficient for simpler tasks",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": false,
+            "legacy": false,
+            "capabilities": [
+              "code"
+            ],
+            "source": "discovered",
+            "tier": "standard",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "descoberta atual: gpt-6.1-sol é standard",
+          "ok": true,
+          "evidence": {
+            "provider": "codex",
+            "id": "gpt-6.1-sol",
+            "aliases": [],
+            "displayName": "GPT-6.1-Sol",
+            "description": "Previous generation model for coding and everyday work.",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": false,
+            "legacy": false,
+            "capabilities": [
+              "code",
+              "image_generation"
+            ],
+            "upgradeTo": null,
+            "retirementAt": null,
+            "source": "discovered",
+            "tier": "standard",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "descoberta atual: gpt-6-astra é deep",
+          "ok": true,
+          "evidence": {
+            "provider": "codex",
+            "id": "gpt-6-astra",
+            "aliases": [],
+            "displayName": "GPT-6-Astra",
+            "description": "Previous generation model for complex coding and professional work.",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": false,
+            "legacy": false,
+            "capabilities": [
+              "code",
+              "image_generation"
+            ],
+            "upgradeTo": null,
+            "retirementAt": null,
+            "source": "discovered",
+            "tier": "deep",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "descoberta atual: claude-opus-5-6 é deep",
+          "ok": true,
+          "evidence": {
+            "provider": "claude",
+            "id": "claude-opus-5-6",
+            "aliases": [
+              "opus"
+            ],
+            "displayName": "Opus 5.6",
+            "description": "For complex work and everyday tasks",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": true,
+            "legacy": false,
+            "capabilities": [
+              "code"
+            ],
+            "source": "discovered",
+            "tier": "deep",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "independente: cliVersions.claude corresponde a claude --version",
+          "ok": true,
+          "evidence": {
+            "actual": "2.1.354",
+            "cached": "2.1.354"
+          }
+        },
+        {
+          "name": "recommend (claude, low): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "standard",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=low",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-sonnet-5-6",
+              "effort": "medium",
+              "reason": [
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6) · codex/gpt-6.2-sol (GPT-6.2-Sol)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.2-sol (GPT-6.2-Sol) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            }
+          }
+        },
+        {
+          "name": "recommend (claude, medium): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "standard",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=medium",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-sonnet-5-6",
+              "effort": "medium",
+              "reason": [
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6) · codex/gpt-6.2-sol (GPT-6.2-Sol)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.2-sol (GPT-6.2-Sol) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            }
+          }
+        },
+        {
+          "name": "recommend (claude, high): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "deep",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=high",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-opus-5-6",
+              "effort": "high",
+              "reason": [
+                "nível-alvo=deep; piso=deep",
+                "selecionado claude-opus-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-opus-5-6 (Opus 5.6) · codex/gpt-6.3-astra (GPT-6.3-Astra)",
+                "melhor candidato: claude/claude-opus-5-6 (Opus 5.6) (score 0.55; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.3-astra (GPT-6.3-Astra) (score 0.55; sem histórico comparável neste projeto)",
+                "nível-alvo=deep; piso=deep",
+                "selecionado claude-opus-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "deep",
+              "effort": "high"
+            }
+          }
+        },
+        {
+          "name": "independente: cliVersions.codex corresponde a codex --version",
+          "ok": true,
+          "evidence": {
+            "actual": "0.179.0",
+            "cached": "0.179.0"
+          }
+        },
+        {
+          "name": "recommend (codex, low): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "standard",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=low",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-sonnet-5-6",
+              "effort": "medium",
+              "reason": [
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6) · codex/gpt-6.2-sol (GPT-6.2-Sol)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.2-sol (GPT-6.2-Sol) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            }
+          }
+        },
+        {
+          "name": "recommend (codex, medium): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "standard",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=medium",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-sonnet-5-6",
+              "effort": "medium",
+              "reason": [
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6) · codex/gpt-6.2-sol (GPT-6.2-Sol)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.2-sol (GPT-6.2-Sol) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            }
+          }
+        },
+        {
+          "name": "recommend (codex, high): nenhum escolhido usa cota extra",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "deep",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=high",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-opus-5-6",
+              "effort": "high",
+              "reason": [
+                "nível-alvo=deep; piso=deep",
+                "selecionado claude-opus-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-opus-5-6 (Opus 5.6) · codex/gpt-6.3-astra (GPT-6.3-Astra)",
+                "melhor candidato: claude/claude-opus-5-6 (Opus 5.6) (score 0.55; sem histórico comparável neste projeto)",
+                "alternativa: codex/gpt-6.3-astra (GPT-6.3-Astra) (score 0.55; sem histórico comparável neste projeto)",
+                "nível-alvo=deep; piso=deep",
+                "selecionado claude-opus-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "deep",
+              "effort": "high"
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "score": 5,
+      "seconds": 6
+    },
+    {
+      "id": "Q14",
+      "points": 5,
+      "title": "Cota nativa, privacidade, exclusão do Codex esgotado e limpeza",
+      "checks": [
+        {
+          "name": "quota refresh grava observação nativa codex-rate-limits",
+          "ok": true,
+          "evidence": {
+            "source": "codex-rate-limits",
+            "observedAt": "2026-12-22T00:00:43.572Z"
+          }
+        },
+        {
+          "name": "independente (após refresh): todos os arquivos .duo sem dados de conta/plano/créditos/e-mail",
+          "ok": true,
+          "evidence": {
+            "scanned": 8,
+            "leaks": []
+          }
+        },
+        {
+          "name": "cota manual Codex 100% persistida até amanhã",
+          "ok": true,
+          "evidence": {
+            "status": "exhausted",
+            "usedPercent": 100,
+            "resetsAt": "2026-12-23T00:00:44.983Z",
+            "observedAt": "2026-12-22T00:00:45.065Z",
+            "source": "manual",
+            "affectedModels": null
+          }
+        },
+        {
+          "name": "recommend não recomenda Codex; todos os candidatos Codex indisponíveis",
+          "ok": true,
+          "evidence": {
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            },
+            "codex": [
+              {
+                "executor": "codex",
+                "model": "gpt-6.3-astra",
+                "displayName": "GPT-6.3-Astra",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": true,
+                  "legacy": false
+                },
+                "score": 0.55,
+                "reasons": [
+                  "sem histórico comparável neste projeto",
+                  "recomendado pelo próprio fornecedor (+0,05)"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6.2-astra",
+                "displayName": "GPT-6.2-Astra",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6.2-sol",
+                "displayName": "GPT-6.2-Sol",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6.1-terra",
+                "displayName": "GPT-6.1 Terra",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6.1-sol",
+                "displayName": "GPT-6.1-Sol",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6-astra",
+                "displayName": "GPT-6-Astra",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6-luna",
+                "displayName": "GPT-6-Luna",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": false
+                },
+                "score": 0.5,
+                "reasons": [
+                  "sem histórico comparável neste projeto"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-6-sol",
+                "displayName": "GPT-6-Sol",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": true
+                },
+                "score": 0.4,
+                "reasons": [
+                  "sem histórico comparável neste projeto",
+                  "marcado como legado pelo fornecedor (−0,1)"
+                ]
+              },
+              {
+                "executor": "codex",
+                "model": "gpt-5.6-luna",
+                "displayName": "GPT-5.6-Luna",
+                "available": false,
+                "availability": [
+                  "cota esgotada até 2026-12-23T00:00:44.983Z",
+                  "cota esgotada até 2026-12-23T00:00:44.983Z"
+                ],
+                "evidence": {
+                  "bucket": "kind=implement + tags=-",
+                  "n": 0,
+                  "successes": 0,
+                  "successRate": 0.5,
+                  "sufficient": false,
+                  "acceptancePassRate": null,
+                  "overclaims": 0,
+                  "rejectedByBrain": 0,
+                  "medianWallMs": null
+                },
+                "prior": {
+                  "bonus": 0,
+                  "notes": []
+                },
+                "vendor": {
+                  "recommended": false,
+                  "legacy": true
+                },
+                "score": 0.4,
+                "reasons": [
+                  "sem histórico comparável neste projeto",
+                  "marcado como legado pelo fornecedor (−0,1)"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "seleção escolhe Claude de nível >= standard",
+          "ok": true,
+          "evidence": {
+            "selection": {
+              "adaptive": true,
+              "tier": "standard",
+              "complexitySignals": [
+                "kind=implement",
+                "risk=medium",
+                "arquivos=0; diretórios=0",
+                "critérios=0; comandos de aceite=0"
+              ],
+              "model": "claude-sonnet-5-6",
+              "effort": "medium",
+              "reason": [
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "attempt": 1,
+              "attemptOf": null
+            },
+            "model": {
+              "provider": "claude",
+              "id": "claude-sonnet-5-6",
+              "aliases": [
+                "sonnet"
+              ],
+              "displayName": "Sonnet 5.6",
+              "description": "Most efficient for simpler tasks",
+              "efforts": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "contextWindow": null,
+              "vendorRecommended": false,
+              "legacy": false,
+              "capabilities": [
+                "code"
+              ],
+              "source": "discovered",
+              "tier": "standard",
+              "presumed": false,
+              "extraUsage": false
+            },
+            "decision": {
+              "action": "judgment",
+              "executor": null,
+              "model": null,
+              "confidence": "baixa",
+              "why": [
+                "evidência insuficiente (mínimo 3 tarefas comparáveis)",
+                "melhores de cada conta: claude/claude-sonnet-5-6 (Sonnet 5.6)",
+                "melhor candidato: claude/claude-sonnet-5-6 (Sonnet 5.6) (score 0.5; sem histórico comparável neste projeto)",
+                "nível-alvo=standard; piso=standard",
+                "selecionado claude-sonnet-5-6: evidência > recomendado pelo fornecedor > versão da família"
+              ],
+              "tier": "standard",
+              "effort": "medium"
+            }
+          }
+        },
+        {
+          "name": "independente (após recommend): todos os arquivos .duo sem dados de conta/plano/créditos/e-mail",
+          "ok": true,
+          "evidence": {
+            "scanned": 11,
+            "leaks": []
+          }
+        },
+        {
+          "name": "limpeza: Codex volta a 0% e status ok",
+          "ok": true,
+          "evidence": {
+            "status": "ok",
+            "usedPercent": 0,
+            "resetsAt": null,
+            "observedAt": "2026-12-22T00:00:45.705Z",
+            "source": "manual",
+            "affectedModels": null
+          }
+        },
+        {
+          "name": "independente (após limpeza): todos os arquivos .duo sem dados de conta/plano/créditos/e-mail",
+          "ok": true,
+          "evidence": {
+            "scanned": 11,
+            "leaks": []
+          }
+        }
+      ],
+      "ok": true,
+      "score": 5,
+      "seconds": 4
+    },
+    {
+      "id": "Q15",
+      "points": 8,
+      "title": "Paralelismo: 4 executores Codex reais ao mesmo tempo, patches verificados e aplicados, 5º recusado",
+      "checks": [
+        {
+          "name": "ponte: run compartilhado criado",
+          "ok": true,
+          "evidence": "concluído e verificado"
+        },
+        {
+          "name": "ponte: as 4 tarefas succeeded, cada uma em worktree",
+          "ok": true,
+          "evidence": [
+            "succeeded/worktree",
+            "succeeded/worktree",
+            "succeeded/worktree",
+            "succeeded/worktree"
+          ]
+        },
+        {
+          "name": "ponte: 5º pedido recusado pelo limite com as 4 vagas ocupadas, sem executor",
+          "ok": true,
+          "evidence": {
+            "slotsAtFifth": 4,
+            "exit": 3,
+            "outcome": "limite de 4 executores simultâneos atingido (task-20261222000054-c154f2, pid 81912; task-20261222000054-8a8858, pid 81913; task-20261222000054-fb9a67, pid 81911; task-20261222000054-44b266, pid 81914); suba limits.maxConcurrentExecutors em .duo/config.json se precisar de mais"
+          }
+        },
+        {
+          "name": "independente: 4 rollouts do Codex desta execução (openai, codex_exec, cwd = worktree da tarefa)",
+          "ok": true,
+          "evidence": [
+            {
+              "id": "01a29b0d-202e-7210-8ff9-42de491a2da3",
+              "cwd": "<tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-fb9a67",
+              "provider": "openai"
+            },
+            {
+              "id": "01a29b0d-2054-73e0-baa7-7ff1a27514fa",
+              "cwd": "<tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-c154f2",
+              "provider": "openai"
+            },
+            {
+              "id": "01a29b0d-2054-79c1-8616-5a989c1dfeb3",
+              "cwd": "<tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-8a8858",
+              "provider": "openai"
+            },
+            {
+              "id": "01a29b0d-2026-7490-9452-97de401780aa",
+              "cwd": "<tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-44b266",
+              "provider": "openai"
+            }
+          ]
+        },
+        {
+          "name": "independente: ≥ 2 sessões do Codex se sobrepõem no tempo (rollouts)",
+          "ok": true,
+          "evidence": {
+            "overlap": 4,
+            "spans": [
+              {
+                "start": "2026-12-22T00:00:59.215Z",
+                "end": "2026-12-22T00:01:07.954Z"
+              },
+              {
+                "start": "2026-12-22T00:00:59.243Z",
+                "end": "2026-12-22T00:01:08.139Z"
+              },
+              {
+                "start": "2026-12-22T00:00:59.288Z",
+                "end": "2026-12-22T00:01:07.674Z"
+              },
+              {
+                "start": "2026-12-22T00:00:59.258Z",
+                "end": "2026-12-22T00:01:14.399Z"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ponte: cada patch traz só o arquivo da própria tarefa",
+          "ok": true,
+          "evidence": [
+            [
+              "src/a.js"
+            ],
+            [
+              "src/b.js"
+            ],
+            [
+              "src/c.js"
+            ],
+            [
+              "src/d.js"
+            ]
+          ]
+        },
+        {
+          "name": "ponte: os 4 applies em sequência ok",
+          "ok": true,
+          "evidence": [
+            "patch aplicado ao working tree (sem commit). O worktree descartável continua em <tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-fb9a67; remova com: git worktree remove \"<tmp>/g075/q-c/Q15/.duo/worktrees/tas",
+            "patch aplicado ao working tree (sem commit). O worktree descartável continua em <tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-c154f2; remova com: git worktree remove \"<tmp>/g075/q-c/Q15/.duo/worktrees/tas",
+            "patch aplicado ao working tree (sem commit). O worktree descartável continua em <tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-8a8858; remova com: git worktree remove \"<tmp>/g075/q-c/Q15/.duo/worktrees/tas",
+            "patch aplicado ao working tree (sem commit). O worktree descartável continua em <tmp>/g075/q-c/Q15/.duo/worktrees/task-20261222000054-44b266; remova com: git worktree remove \"<tmp>/g075/q-c/Q15/.duo/worktrees/tas"
+          ]
+        },
+        {
+          "name": "independente: git mostra só os 4 arquivos + a nota do cérebro, e os testes passam",
+          "ok": true,
+          "evidence": {
+            "changed": [
+              "NOTAS.md",
+              "src/a.js",
+              "src/b.js",
+              "src/c.js",
+              "src/d.js"
+            ],
+            "testsPass": true
+          }
+        },
+        {
+          "name": "independente: nenhuma vaga nem espelho lock.json sobrando",
+          "ok": true,
+          "evidence": []
+        }
+      ],
+      "ok": true,
+      "score": 8,
+      "seconds": 32
+    }
+  ]
+}

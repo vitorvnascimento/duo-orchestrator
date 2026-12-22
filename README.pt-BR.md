@@ -16,7 +16,7 @@ Claude Code, Codex e Gemini trabalham na mesma tarefa, e cada parte vai para o m
 
 | Última versão | Licença | Roda em | Dependências em execução |
 | --- | --- | --- | --- |
-| [v0.7.4](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.4) | [MIT](LICENSE) | macOS e Windows (Linux não testado) | nenhuma |
+| [v0.7.5](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.5) | [MIT](LICENSE) | macOS e Windows (Linux não testado) | nenhuma |
 
 ## O que ele faz
 
@@ -115,7 +115,7 @@ Para atualizar, rode de novo `git pull`, `npm ci --include=optional`, `npm run b
 **Opção 2: pacote da release** (sem compilar)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.4/duo-orchestrator-0.7.4.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ Os passos são em ordem, dentro de um projeto que seja repositório Git.
 
 ## Testado
 
-A v0.7.4 foi testada no macOS e no Windows em 20/12/2026 com Claude Code 2.1.353, Codex CLI 0.179.0 e `agy` 1.6.1.
+A v0.7.5 foi testada no macOS em 21/12/2026 com Claude Code 2.1.354, Codex CLI 0.179.0 e `agy` 1.6.1. O último teste no Windows foi o da v0.7.4.
 
-- macOS: 1545 testes offline com 0 falhas, 17 de 17 delegações reais ponta a ponta, 23 de 23 checagens do Gemini no `agy` 1.6.1 contando um reteste do mesmo dia, nota de qualidade 100/100 e o bug relatado refeito de verdade: o Gemini criando arquivos numa pasta nova declarada como `neon/`.
-- Windows: 1490 testes offline com 0 falhas (186 pulados), 35 de 35 checagens do Gemini no `agy` 1.6.1, e a mesma delegação com pasta nova terminou e foi aplicada.
+- macOS: 1547 testes offline com 0 falhas, 17 de 17 delegações reais ponta a ponta, 23 de 23 checagens do Gemini no `agy` 1.6.1 contando dois retestes do mesmo dia e nota de qualidade 100/100. O Opus 5.6 e o Sonnet 5.6 foram confirmados como executores.
+- Windows (v0.7.4, 20/12/2026): 1490 testes offline com 0 falhas (186 pulados) e 35 de 35 checagens do Gemini no `agy` 1.6.1.
 
 As evidências estão em [docs/evidencias/](docs/evidencias/) e o histórico no [CHANGELOG.md](CHANGELOG.md).
 
