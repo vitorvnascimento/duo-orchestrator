@@ -11,7 +11,7 @@ Fixes from a full code review (Claude and Codex, independently). Each one has a 
 - Cancel: a pid that now belongs to another process is never signalled (macOS; Linux and Windows still treat a live pid as ours), and cancelling during the acceptance commands ends the task as `cancelled`. If the bridge died right after starting the executor, cancel now finds it through its slot.
 - Resume is refused while the executor of a previous attempt still holds its slot, so two executors never write in the same worktree.
 - Acceptance: a command that edits files already verified, or touches a protected file, fails the task. Other files it changes are listed as a limitation. **If your acceptance command formats code, switch it to its check mode (for example `--check`).**
-- A failed `git` query is no longer read as "nothing changed", including when `.git` is damaged or removed during the run. New unreadable files and new nested repositories count as changes.
+- A failed `git` query is no longer read as "nothing changed", including when `.git` is damaged or removed during the run. New unreadable files, new nested repositories and submodules moved to another commit count as changes, and a task that touches a nested repository fails. Files edited inside a submodule without a commit are still not seen.
 - `duo accept` waits for a running `duo apply`; before, it could erase the applied mark.
 - Privacy: passwords with spaces, commas or quotes are redacted whole; a text that ends in `secret=` no longer breaks the task record; protected files stay out of in-place snapshots.
 - Billing: on Windows, billing variables in any letter case are detected in the Claude settings, and `limits.qualityBudgetAuthorized` accepts only `true` or `false`.
@@ -19,6 +19,7 @@ Fixes from a full code review (Claude and Codex, independently). Each one has a 
 - CLI: `--apply=false` is refused (it counted as on), `--note=a=b` keeps the whole text, and unknown run ids, misspelled subcommands and extra arguments are errors.
 - CLI output: `duo status` shows the chosen model in words, how long an executor has been running and the next command for each task; `duo doctor` opens with one line about the executors and hides the computer-use block while it is off. JSON output keeps its fields (`status --json` gains `next`).
 - Mod `codex-ativos` 0.1.2: labels in Portuguese.
+- `agy` 1.6.2 is verified on macOS (Gemini battery on 2026-12-22, wait probe 30,134 ms). On Windows it stays refused until the battery passes there.
 
 ### Português
 
@@ -27,7 +28,7 @@ Correções de uma revisão completa do código (Claude e Codex, de forma indepe
 - Cancelamento: um pid que agora é de outro processo nunca recebe sinal (macOS; Linux e Windows ainda tratam pid vivo como nosso), e cancelar durante os comandos de aceite termina a task como `cancelled`. Se a ponte morreu logo depois de iniciar o executor, o cancelamento agora o acha pela vaga.
 - A retomada é recusada enquanto o executor de uma tentativa anterior ainda ocupa a vaga: dois executores nunca escrevem na mesma worktree.
 - Aceite: comando que altera arquivos já conferidos, ou mexe em arquivo protegido, reprova a task. Os demais arquivos que ele mudar viram aviso. **Se o seu comando de aceite formata código, troque pelo modo de conferência (por exemplo `--check`).**
-- Consulta do `git` que falha não é mais lida como "nada mudou", inclusive com o `.git` danificado ou removido durante a execução. Arquivo novo sem leitura e repositório aninhado novo contam como mudança.
+- Consulta do `git` que falha não é mais lida como "nada mudou", inclusive com o `.git` danificado ou removido durante a execução. Arquivo novo sem leitura, repositório aninhado novo e submódulo que troca de commit contam como mudança, e a task que faz isso com um repositório aninhado reprova. Arquivos editados dentro de um submódulo, sem commit, continuam sem ser vistos.
 - `duo accept` espera um `duo apply` em andamento; antes, podia apagar a marca de aplicado.
 - Privacidade: senha com espaço, vírgula ou aspas é redigida inteira; texto que termina em `secret=` não quebra mais o registro da task; arquivos protegidos ficam fora do snapshot in-place.
 - Cobrança: no Windows, variáveis de cobrança em qualquer caixa são detectadas nas settings do Claude, e `limits.qualityBudgetAuthorized` só aceita `true` ou `false`.
@@ -35,6 +36,7 @@ Correções de uma revisão completa do código (Claude e Codex, de forma indepe
 - CLI: `--apply=false` é recusado (contava como ligado), `--note=a=b` guarda o texto inteiro, e run inexistente, subcomando errado ou argumento sobrando são erros.
 - Saída do CLI: `duo status` mostra o modelo escolhido em palavras, há quanto tempo um executor roda e o próximo comando de cada task; `duo doctor` abre com uma linha sobre os executores e esconde o bloco de computer use quando está desligado. O JSON mantém os campos (`status --json` ganha `next`).
 - Mod `codex-ativos` 0.1.2: rótulos em português.
+- O `agy` 1.6.2 está verificado no macOS (bateria do Gemini em 22/12/2026, sonda de espera 30.134 ms). No Windows ele segue recusado até a bateria passar lá.
 
 ## 0.7.5 — 2026-12-21
 

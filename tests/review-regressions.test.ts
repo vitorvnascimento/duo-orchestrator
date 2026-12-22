@@ -10,7 +10,7 @@ import { discover } from "../src/adapters/catalog.js";
 import { isPidAlive } from "../src/adapters/process.js";
 import { parseArgs } from "../src/cli/args.js";
 import { loadConfig } from "../src/config.js";
-import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, isNestedRepo, listFiles } from "../src/git.js";
+import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, gitlinks, listFiles } from "../src/git.js";
 import { acceptTask, cancelRun } from "../src/orchestration/control.js";
 import { delegate } from "../src/orchestration/delegate.js";
 import { imageInfo } from "../src/orchestration/gemini-image.js";
@@ -52,7 +52,7 @@ async function crashed(pids: Task["pids"], isolation: "worktree" | "in-place" = 
 /** Vaga como a ponte a deixa depois de registrar o executor. */
 function slotFile(t: Task, childPid: number): void {
   mkdirSync(join(s.root, ".duo", "locks"), { recursive: true });
-  writeJsonAtomic(join(s.root, ".duo", "locks", "slot-0.json"), { slot: 0, pid: t.pids.bridge, taskId: t.taskId, runId: t.runId, nonce: "a".repeat(32), startedAt: new Date().toISOString(), isolation: "worktree", kind: "implement", phase: "running", childPid });
+  writeJsonAtomic(join(s.root, ".duo", "locks", "slot-0.json"), { slot: 0, pid: t.pids.bridge, taskId: t.taskId, runId: t.runId, nonce: "a".repeat(32), startedAt: new Date().toISOString(), isolation: "worktree", kind: "implement", phase: "running", childPid, childStartedAt: new Date().toISOString() });
 }
 
 describe("cancelamento", () => {
@@ -101,6 +101,18 @@ describe("cancelamento", () => {
     const gone = once(ours, "exit");
     await cancelRun(s.root, t.runId, 0, s.env);
     await gone;
+  });
+  it("task que terminou normalmente não retoma o PID da vaga, que pode ser de outro processo", async () => {
+    s = makeSandbox();
+    const other = sleeper();
+    await once(other, "spawn");
+    const t = await crashed({ bridge: deadPid()!, child: null, childStartedAt: new Date().toISOString() });
+    t.state = "failed";
+    new Store(s.root).saveTask(t);
+    slotFile(t, other.pid!);
+    await cancelRun(s.root, t.runId, 0, s.env);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(other.exitCode ?? other.signalCode, null);
   });
   it("vaga de outra ponte: o processo não é sinalizado e o cancelamento sai incompleto", async () => {
     s = makeSandbox();
@@ -253,7 +265,7 @@ describe("estado do git", () => {
   });
   it("repositório aninhado posto no índice e pasta que virou arquivo aparecem como mudança", () => {
     s = makeSandbox();
-    const g = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, stdio: "pipe" });
+    const g = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe" });
     const before = captureState(s.root, ["src"]);
     const nested = join(s.root, "vendor");
     mkdirSync(nested);
@@ -266,8 +278,15 @@ describe("estado do git", () => {
     const inScope = captureState(s.root, ["vendor"]);
     g(nested, "commit", "-q", "--allow-empty", "-m", "y");
     assert.deepEqual(diffStates(s.root, inScope, ["vendor"]).changed, ["vendor"]);
-    assert.equal(isNestedRepo(s.root, "vendor"), true);
-    assert.equal(isNestedRepo(s.root, "src"), false);
+    // Já fora do commit registrado antes da task: outra troca de commit também aparece.
+    const moved = captureState(s.root, ["src"]);
+    g(nested, "commit", "-q", "--allow-empty", "-m", "z");
+    assert.deepEqual(diffStates(s.root, moved, ["src"]).changed, ["vendor"]);
+    // Gitlink posto direto no índice, sem pasta.
+    const noDir = captureState(s.root, ["src"]);
+    g(s.root, "update-index", "--add", "--cacheinfo", `160000,${"a".repeat(40)},sem-pasta`);
+    assert.deepEqual(diffStates(s.root, noDir, ["src"]).changed, ["sem-pasta"]);
+    assert.deepEqual([...gitlinks(s.root).keys()], ["sem-pasta", "vendor"]);
     // src/ vira arquivo: os filhos rastreados dão ENOTDIR, que é ausência.
     const tree = captureState(s.root, ["src"]);
     rmSync(join(s.root, "src"), { recursive: true });

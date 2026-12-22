@@ -160,13 +160,14 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     const task = load(listed);
     if (!task) { skipped.push(listed); continue; }
     // A ponte grava o PID na vaga antes de gravá-lo na task: se caiu entre os dois, só a vaga sabe do executor.
-    // Vale também para task já encerrada (o duo status fecha a de computer use interrompida). Vaga de outro run ou de
-    // outra ponte não prova que o processo é desta task: nunca sinalizado, e o cancelamento sai incompleto.
-    if (!task.pids.child) {
+    // Vale também para task já encerrada (o duo status fecha a de computer use interrompida). childStartedAt fica gravado
+    // depois do fim normal: com ele, o PID da vaga já acabou e pode ser de outro. Vaga de outro run, de outra ponte ou sem
+    // hora de registro não prova que o processo é desta task: nunca sinalizado, e o cancelamento sai incompleto.
+    if (!task.pids.child && !task.pids.childStartedAt) {
       const slot = activeSlots(projectRoot).find((s) => s.taskId === task.taskId && s.childPid);
-      if (slot && (slot.runId !== task.runId || slot.pid !== task.pids.bridge)) foreignSlot.push(task.taskId);
+      if (slot && (slot.runId !== task.runId || slot.pid !== task.pids.bridge || !slot.childStartedAt)) foreignSlot.push(task.taskId);
       else if (slot?.childPid) {
-        task.pids = { ...task.pids, child: slot.childPid, ...(slot.childStartedAt ? { childStartedAt: slot.childStartedAt } : {}) };
+        task.pids = { ...task.pids, child: slot.childPid, childStartedAt: slot.childStartedAt };
         save(task);
       }
     }

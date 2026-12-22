@@ -201,12 +201,11 @@ export type TreeState = {
   scopeFiles: string[];
 };
 
-/** Repositório dentro do projeto: o Git o lista como "pasta/" (novo) ou como gitlink no índice (submódulo), sem mostrar os arquivos dele. */
-export function isNestedRepo(root: string, rel: string): boolean {
-  if (rel.endsWith("/")) return true;
-  try { if (!lstatSync(join(root, rel)).isDirectory()) return false; } catch { return false; }
-  const r = git(root, ["ls-files", "-s", "-z", "--", rel]);
-  return !r.ok || r.stdout.split("\0").some((l) => l.startsWith("160000 ") && l.endsWith(`\t${rel}`));
+/** Submódulos no índice (gitlinks): caminho e commit registrado. O Git não mostra os arquivos de dentro deles. */
+export function gitlinks(root: string): Map<string, string> {
+  const r = git(root, ["ls-files", "-s", "-z"]);
+  if (!r.ok) throw new Error(`não foi possível ler o índice do Git: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
+  return new Map(r.stdout.split("\0").flatMap((l) => l.startsWith("160000 ") ? [[l.slice(l.indexOf("\t") + 1), l.split(" ")[1]!]] : []));
 }
 
 /** Arquivo que existe e não se deixa ler conta como presente; pasta não tem hash. */
@@ -226,11 +225,17 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   const scopeFiles = scopeRels.includes(".") ? listFiles(root, ["."]) : listFiles(root, scopePaths);
   // Arquivos explicitamente autorizados que ainda não existem também entram (hash null).
   for (const r of scopePaths) if (!scopeFiles.includes(r) && !existsSync(join(root, r))) scopeFiles.push(r);
-  const dirty = new Set(dirtyPaths(root));
   const hashes: Record<string, string | null> = {};
   // shortcut: vê repositório aninhado que aparece ou troca de commit, não o que muda dentro dele (o git() ignora o conteúdo
   // para não rodar os filtros dele); comparar os arquivos sem o Git se delegar em projeto com submódulo pesar.
-  for (const k of new Set([...scopeFiles, ...dirty])) hashes[k] = stateHash(join(root, k)) ?? (isNestedRepo(root, k) ? `repo:${dirty.has(k)}` : null);
+  let links: Map<string, string> | undefined;
+  for (const k of new Set([...scopeFiles, ...dirtyPaths(root)])) {
+    const abs = join(root, k);
+    hashes[k] = stateHash(abs);
+    if (hashes[k] !== null) continue;
+    links ??= gitlinks(root);
+    if (k.endsWith("/") || links.has(k)) hashes[k] = `repo:${links.get(k) ?? ""}:${existsSync(abs) ? headCommit(abs) ?? "" : ""}`;
+  }
   return { head: headCommit(root), hashes, scopeFiles };
 }
 
