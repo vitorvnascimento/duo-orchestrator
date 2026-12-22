@@ -266,7 +266,7 @@ describe("aviso de nova versão", () => {
     assert.match(r.stderr, /--apply não aceita valor/);
     const pos = spawnSync(process.execPath, [CLI, "update", "--apply", "false"], { env: { ...process.env, DUO_NO_UPDATE_CHECK: "1" }, encoding: "utf8" });
     assert.notEqual(pos.status, 0);
-    assert.match(pos.stderr, /duo update não aceita argumentos posicionais/);
+    assert.match(pos.stderr, /argumento inesperado: false/);
     for (const extra of ["--json", "--quiet"]) {
       const c = spawnSync(process.execPath, [CLI, "update", "--apply", extra], { env: { ...process.env, DUO_NO_UPDATE_CHECK: "1" }, encoding: "utf8" });
       assert.notEqual(c.status, 0);

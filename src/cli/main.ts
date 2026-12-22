@@ -23,6 +23,7 @@ import { buildReport, formatReportText, quotaView, setQuota } from "../telemetry
 import { loadCliLatest, cliUpdateWarnings } from "../adapters/cli-latest.js";
 import { tierOf, extraUsage } from "../adapters/tiers.js";
 import { doctor, formatDoctor } from "./doctor.js";
+import { COMMAND_FLAGS, GLOBAL_FLAGS, parseArgs, str, unexpectedArgs, unknownFlags } from "./args.js";
 import { applyInit, planInit, previewDiff } from "./init.js";
 import { spawnSync } from "node:child_process";
 import { acquireUpdateCheck, checkForUpdatesInBackground, compareVersions, currentVersion, globalPrefix, installerEnv, installProblem, npmCommand, refreshUpdateCache, releaseUpdateCheck, updateCheckDisabled, updatePlan, UPDATE_REPO } from "../update.js";
@@ -57,59 +58,6 @@ Aviso automático de nova versão: no máximo 1 consulta por dia, em segundo pla
 
 Códigos de saída de delegate: 0 succeeded, 1 failed, 2 pedido inválido, 3 blocked, 4 cancelled.`;
 
-type Args = { _: string[]; flags: Record<string, string | true> };
-
-const BOOLEAN_FLAGS = new Set(["json", "apply", "overwrite", "reject", "help", "version", "refresh", "check", "quiet", "no-adaptive", "confirm-executor-stopped", "ack-drift"]);
-
-/** Opções aceitas por comando: uma opção desconhecida é erro (evita flags ignoradas em silêncio). */
-const COMMAND_FLAGS: Record<string, string[]> = {
-  doctor: ["release-slot", "confirm-executor-stopped"],
-  init: ["brain", "apply", "overwrite"],
-  delegate: ["request", "resume", "timeout-sec", "no-adaptive"],
-  models: ["refresh"],
-  recommend: ["kind", "needs", "paths", "risk", "brain", "brain-model", "request"],
-  status: ["run-id"],
-  report: ["run-id"],
-  cancel: ["run-id"],
-  apply: ["task-id", "ack-drift"],
-  accept: ["task-id", "reject", "note"],
-  handoff: ["to", "run-id", "next"],
-  quota: ["provider", "used-percent", "resets-at", "note"],
-  update: ["apply", "check", "quiet"],
-  "gemini-state": ["older-than"],
-};
-const GLOBAL_FLAGS = ["json", "help", "version"];
-
-export function unknownFlags(cmd: string, flags: Record<string, string | true>): string[] {
-  const allowed = COMMAND_FLAGS[cmd];
-  if (!allowed) return [];
-  return Object.keys(flags).filter((k) => !allowed.includes(k) && !GLOBAL_FLAGS.includes(k));
-}
-
-export function parseArgs(argv: string[]): Args {
-  const out: Args = { _: [], flags: {} };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i] as string;
-    if (a.startsWith("--")) {
-      const [k, inline] = a.slice(2).split("=", 2) as [string, string | undefined];
-      if (inline !== undefined) out.flags[k] = inline;
-      else if (BOOLEAN_FLAGS.has(k)) out.flags[k] = true;
-      else {
-        const next = argv[i + 1];
-        if (next === undefined || next.startsWith("--")) throw new Error(`--${k} requer um valor`);
-        out.flags[k] = next;
-        i++;
-      }
-    } else out._.push(a);
-  }
-  return out;
-}
-
-function str(args: Args, k: string): string | undefined {
-  const v = args.flags[k];
-  return typeof v === "string" ? v : undefined;
-}
-
 function provider(v: string | undefined, flag: string): Provider {
   if (!EXECUTORS.includes(v as Provider)) throw new Error(`${flag} deve ser claude, codex ou gemini`);
   return v as Provider;
@@ -119,6 +67,8 @@ function brainProvider(v: string | undefined, flag: string): BrainProvider {
   if (v !== "claude" && v !== "codex") throw new Error(`${flag} deve ser claude ou codex`);
   return v;
 }
+
+const runNotFound = (runId: string): string => `run não encontrado: ${runId} (veja os ids com duo status)`;
 
 function projectRootOf(cwd: string): string {
   return repoRoot(cwd) ?? cwd;
@@ -148,12 +98,13 @@ async function main(argv: string[]): Promise<number> {
     throw new Error(`opção desconhecida para duo ${cmd}: ${unknown.map((f) => `--${f}`).join(", ")} (aceitas: ${accepted})`);
   }
 
+  const extra = unexpectedArgs(args);
+  if (extra) throw new Error(extra);
+
   if (cmd !== "update") checkForUpdatesInBackground();
 
   switch (cmd) {
     case "update": {
-      if (args._.length !== 1) throw new Error("duo update não aceita argumentos posicionais (--apply não aceita valor)");
-      if (args.flags.apply !== undefined && args.flags.apply !== true) throw new Error("--apply não aceita valor; use só --apply");
       if (args.flags.apply === true && (args.flags.json || args.flags.quiet)) throw new Error("--apply não combina com --json nem --quiet: elas pulariam a instalação");
       const quiet = Boolean(args.flags.quiet);
       if (quiet && process.env.DUO_UPDATE_WORKER !== "1" && updateCheckDisabled()) return 0;
@@ -202,7 +153,6 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "doctor": {
-      if (args._.length !== 1) throw new Error("duo doctor não aceita argumentos posicionais adicionais");
       const nonce = str(args, "release-slot");
       if (nonce !== undefined) {
         const r = releaseOrphanSlot(projectRootOf(cwd), nonce, args.flags["confirm-executor-stopped"] === true);
@@ -332,6 +282,7 @@ async function main(argv: string[]): Promise<number> {
       const interrupted = refreshInterrupted(store);
       const runId = str(args, "run-id");
       const runs = store.listRuns().filter((r) => !runId || r.runId === runId);
+      if (runId && !runs.length) throw new Error(runNotFound(runId));
       const data = runs.map((r) => { const unreadable = new Set<string>(); const tasks = readableTasks(store, r, unreadable); return {
         runId: r.runId,
         brain: r.brain,
@@ -360,7 +311,9 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "report": {
-      const r = buildReport(new Store(projectRootOf(cwd)), str(args, "run-id"));
+      const runId = str(args, "run-id");
+      const r = buildReport(new Store(projectRootOf(cwd)), runId);
+      if (runId && !(r.runs as unknown[]).length) throw new Error(runNotFound(runId));
       print(args.flags.json ? r : formatReportText(r));
       return 0;
     }
@@ -381,11 +334,9 @@ async function main(argv: string[]): Promise<number> {
       return r.ok ? 0 : 1;
     }
     case "apply": {
-      // nada solto depois das flags: `--ack-drift false` não pode virar confirmação
-      if (args._.length !== 1) throw new Error("duo apply não aceita argumentos posicionais adicionais");
       const taskId = str(args, "task-id");
       if (!taskId) throw new Error("informe --task-id");
-      const r = applyTask(projectRootOf(cwd), taskId, process.env, { ackDrift: args.flags["ack-drift"] === true } /* só a flag nua: --ack-drift=false não confirma */);
+      const r = applyTask(projectRootOf(cwd), taskId, process.env, { ackDrift: args.flags["ack-drift"] === true });
       print(r);
       return r.ok ? 0 : 1;
     }
@@ -410,7 +361,9 @@ async function main(argv: string[]): Promise<number> {
     }
     case "handoff": {
       const to = brainProvider(str(args, "to"), "--to");
-      const r = writeHandoff(projectRootOf(cwd), to, str(args, "run-id"), str(args, "next"));
+      const runId = str(args, "run-id");
+      if (runId && !new Store(projectRootOf(cwd)).loadRun(runId)) throw new Error(runNotFound(runId));
+      const r = writeHandoff(projectRootOf(cwd), to, runId, str(args, "next"));
       print(r.content);
       print(`handoff salvo em ${r.path}`);
       return 0;

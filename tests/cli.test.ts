@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { isPidAlive } from "../src/adapters/process.js";
 import { cancelRun } from "../src/orchestration/control.js";
+import { parseArgs } from "../src/cli/args.js";
 import { duoCliCommand } from "../src/cli/init.js";
 import { activeSlots, ExecutorSlots } from "../src/state/slots.js";
 import { Store, writeJsonAtomic } from "../src/state/store.js";
@@ -357,5 +358,47 @@ describe("recommend com computer use", () => {
     const denied = cli(s, ["recommend", "--request", mail, "--json"]);
     assert.notEqual(denied.status, 0);
     assert.match(denied.stderr, /proibido/);
+  });
+});
+
+describe("argumentos do CLI", () => {
+  it("opção liga/desliga com =valor é recusada e nada é gravado", () => {
+    sb = makeSandbox();
+    for (const args of [["init", "--apply=false"], ["init", "--apply", "--overwrite=false"], ["accept", "--task-id", "task-000000", "--reject=false"], ["status", "--json=1"]]) {
+      const r = cli(sb, args);
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, /--(apply|overwrite|reject|json) não aceita valor/, args.join(" "));
+    }
+    assert.ok(!existsSync(join(sb.root, ".claude", "skills")));
+  });
+  it("valor depois do primeiro = fica inteiro", () => {
+    assert.equal(parseArgs(["accept", "--note=a=b=c"]).flags.note, "a=b=c");
+    assert.equal(parseArgs(["accept", "--note="]).flags.note, "");
+  });
+  it("argumento solto ou subcomando errado é erro, com a opção certa na mensagem", () => {
+    sb = makeSandbox();
+    const cases: [string[], RegExp][] = [
+      [["status", "run-abcdef"], /argumento inesperado: run-abcdef.*--run-id/],
+      [["quota", "refesh"], /quota refesh.*refresh, show ou set/],
+      [["quota", "refresh", "claude"], /argumento inesperado: claude/],
+      [["init", "codex"], /argumento inesperado: codex/],
+      [["status", "--jsn"], /opção desconhecida para duo status: --jsn/],
+    ];
+    for (const [args, message] of cases) {
+      const r = cli(sb, args);
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, message, args.join(" "));
+    }
+  });
+  it("run inexistente é erro em status, report e handoff; sem run, status segue normal", () => {
+    sb = makeSandbox();
+    for (const args of [["status"], ["status", "--json"], ["report"], ["handoff", "--to", "codex"]]) {
+      const r = cli(sb, [...args, "--run-id", "run-inexistente1"]);
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, /run não encontrado: run-inexistente1/, args.join(" "));
+    }
+    const r = cli(sb, ["status"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /nenhum run registrado neste projeto/);
   });
 });
