@@ -203,7 +203,9 @@ export type TreeState = {
 
 export function captureState(root: string, scopeRels: string[]): TreeState {
   // Só se delega e aplica dentro de um repositório: sem ele aqui, alguém removeu o .git no meio do caminho.
-  if (repoRoot(root) === null) throw new Error(`o repositório Git de ${root} sumiu; não dá para conferir os arquivos do projeto`);
+  // Se a pasta acima também for um repositório, o Git responderia por ele: a raiz tem de ser esta.
+  const top = repoRoot(root);
+  if (top === null || realpathSync.native(top) !== realpathSync.native(root)) throw new Error(`o repositório Git de ${root} sumiu; não dá para conferir os arquivos do projeto`);
   const scopePaths = scopeRels.filter((r) => r !== ".");
   const scopeFiles = scopeRels.includes(".") ? listFiles(root, ["."]) : listFiles(root, scopePaths);
   // Arquivos explicitamente autorizados que ainda não existem também entram (hash null).
@@ -225,9 +227,11 @@ export function diffStates(root: string, before: TreeState, scopeRels: string[])
   for (const k of [...keys].sort()) {
     const a = k in before.hashes ? before.hashes[k] : hashPathIfClean(root, k, before);
     const b = k in after.hashes ? after.hashes[k] : hashPath(join(root, k));
-    if (a === b) continue;
+    // Caminho novo que existe mas não dá para ler (sem permissão, repositório aninhado) também é mudança.
+    const unreadable = a === null && b === null && !(k in before.hashes) && lstatSync(join(root, k), { throwIfNoEntry: false }) !== undefined;
+    if (a === b && !unreadable) continue;
     changed.push(k);
-    if (a === null && b !== null) created.push(k);
+    if (a === null && (b !== null || unreadable)) created.push(k);
     if (a !== null && b === null) deleted.push(k);
   }
   return { changed, created, deleted };

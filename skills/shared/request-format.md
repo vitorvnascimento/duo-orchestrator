@@ -42,7 +42,7 @@ Cérebro desta sessão: **{{BRAIN}}**. Executor: **{{EXECUTOR}}**.
 | `risk` | não | `low`, `medium` (padrão) ou `high`. Entra na evidência do roteador e orienta revisão cruzada. |
 | `scope.allowedPaths` | sim | Arquivos ou diretórios relativos ao projeto. Sem `..`, sem caminhos absolutos, sem symlinks, sem `.env`/credenciais/`.git`/`.duo`. `"."` só em tarefas de leitura. Pasta que ainda não existe leva barra no fim (`"neon/"`): sem a barra o Gemini e o Claude a tratam como arquivo e recusam o que for criado dentro dela. |
 | `acceptance.criteria` | sim | Critérios verificáveis. |
-| `acceptance.commands` | não | Executados pela ponte, sem shell, somente se o prefixo estiver em `acceptance.allowedCommands` do `.duo/config.json`. |
+| `acceptance.commands` | não | Executados pela ponte, sem shell, somente se o prefixo estiver em `acceptance.allowedCommands` do `.duo/config.json`. Só verificam: um comando que altera os arquivos entregues (formatador sem `--check`, por exemplo) reprova a task. |
 | `runId` | não | Reutilize o `runId` devolvido pela primeira delegação para somar ao mesmo run (o limite de invocações é por run). |
 | `taskKey` | não | Chave de idempotência: repetir um pedido idêntico já concluído devolve o resultado sem nova invocação. |
 | `isolation` | não | `in-place` (padrão) ou `worktree` (worktree Git descartável; integre com `duo apply`). Worktree isola mudanças Git, não é sandbox de segurança. |

@@ -2,14 +2,14 @@
 import { strict as assert } from "node:assert";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import { discover } from "../src/adapters/catalog.js";
 import { isPidAlive } from "../src/adapters/process.js";
 import { loadConfig } from "../src/config.js";
-import { dirtyPaths, listFiles } from "../src/git.js";
+import { captureState, diffStates, dirtyPaths, listFiles } from "../src/git.js";
 import { acceptTask, cancelRun } from "../src/orchestration/control.js";
 import { delegate } from "../src/orchestration/delegate.js";
 import { imageInfo } from "../src/orchestration/gemini-image.js";
@@ -162,6 +162,22 @@ describe("estado do git", () => {
     writeFileSync(join(s.root, ".git", "index"), "índice corrompido");
     assert.throws(() => dirtyPaths(s.root), /git status falhou/);
     assert.throws(() => listFiles(s.root, ["."]), /git ls-files falhou/);
+  });
+  it("repositório da pasta acima não responde pelo que sumiu", () => {
+    s = makeSandbox();
+    const sub = join(s.root, "interno");
+    mkdirSync(sub);
+    assert.throws(() => captureState(sub, ["."]), /sumiu/);
+  });
+  it("arquivo novo sem permissão de leitura e repositório aninhado contam como mudança", { skip: !POSIX && "modo de arquivo é POSIX" }, () => {
+    s = makeSandbox();
+    const before = captureState(s.root, []);
+    s.write("chave.pem", "x");
+    chmodSync(join(s.root, "chave.pem"), 0);
+    s.write("aninhado/a.txt", "x");
+    s.git("init", "-q", "aninhado");
+    assert.deepEqual(diffStates(s.root, before, []).created, ["aninhado/", "chave.pem"]);
+    assert.deepEqual(diffStates(s.root, captureState(s.root, []), []).changed, [], "já existia antes");
   });
   for (const file of [".git/index", ".git/HEAD"]) it(`${file} corrompido pelo executor não aprova a tarefa`, async () => {
     s = makeSandbox();

@@ -118,7 +118,7 @@ This creates `.claude/skills/duo-delegate/`, `.agents/skills/duo-delegate/` and 
 
 **2. Review `.duo/config.json`:**
 
-- `acceptance.allowedCommands`: commands the bridge can run to verify the work, such as `[["npm","test"]]`. If the project has `npm test`, it is configured automatically.
+- `acceptance.allowedCommands`: commands the bridge can run to verify the work, such as `[["npm","test"]]`. If the project has `npm test`, it is configured automatically. They must only verify: a command that edits the delivered files (a formatter without `--check`, for example) fails the task.
 - `billing.acknowledgeUnverifiableExtraUsage`: **protective gate**. Neither CLI reports whether extra usage or credits are enabled in your account. Check the claude.ai and ChatGPT settings and, if disabled (or acceptable to you), set the account receiving delegations to `true`. While it is `false`, delegation to that account is blocked. Details in [docs/autenticacao.md](autenticacao.md).
 
 ```json
@@ -200,7 +200,7 @@ Worktrees share the existing `node_modules` directory through a **directory junc
 | `duo delegate --resume <taskId> [--timeout-sec N]` | Resumes a `blocked` task (timeout, interruption, quota, login…), reusing the native session; `--timeout-sec` gives the resumed execution more time. |
 | `duo models [--refresh] [--json]` | Models available in connected accounts (Claude and Codex), with tier, efforts, extra usage, origin, vendor recommended/legacy status, successor and retirement, tools (e.g. image generation) and the source used. No inference; 6 h cache per CLI version (1 h if any source is degraded). |
 | `duo recommend [--request <pedido.json>] [--kind …] [--needs image_generation] [--paths …] [--risk …] [--brain …] [--brain-model …]` | Deterministic recommendation based on evidence, capability and availability. Output includes `tier`, `effort` and `selection`, plus executor/model, or indicates doing it yourself. `--request` provides the actual objective, scope and acceptance criteria. |
-| `duo status [--run-id <id>] [--json]` | Runs, tasks and active executor slots. Detects interruptions (bridge no longer running) and marks tasks `blocked`. |
+| `duo status [--run-id <id>] [--json]` | Runs, tasks, active executor slots and the next command for each task. Detects interruptions (bridge no longer running) and marks tasks `blocked`. |
 | `duo report [--run-id] [--json]` | Deterministic report with the source of each number. |
 | `duo cancel --run-id <id>` | Terminates bridge and executor (process tree) and marks `cancelled`. |
 | `duo apply --task-id <id>` | Integrates a `worktree` task's patch, only if HEAD and the files touched by the patch have not changed. |
@@ -617,7 +617,7 @@ Isso cria `.claude/skills/duo-delegate/`, `.agents/skills/duo-delegate/` e `.duo
 
 **2. Revise `.duo/config.json`:**
 
-- `acceptance.allowedCommands`: comandos que a ponte pode rodar para conferir o trabalho, como `[["npm","test"]]`. Se o projeto tem `npm test`, ele já vem configurado.
+- `acceptance.allowedCommands`: comandos que a ponte pode rodar para conferir o trabalho, como `[["npm","test"]]`. Se o projeto tem `npm test`, ele já vem configurado. Eles só podem conferir: um comando que altera os arquivos entregues (um formatador sem `--check`, por exemplo) reprova a task.
 - `billing.acknowledgeUnverifiableExtraUsage`: **trava de proteção**. Nenhuma CLI informa se o uso extra ou os créditos estão ligados na sua conta. Confira nas configurações do claude.ai e do ChatGPT e, estando desligado (ou sendo algo que você aceita), mude para `true` a conta que vai receber delegações. Enquanto estiver `false`, a delegação para aquela conta fica bloqueada. Detalhes em [docs/autenticacao.md](autenticacao.md).
 
 ```json
@@ -699,7 +699,7 @@ As worktrees compartilham o diretório `node_modules` existente por **junction d
 | `duo delegate --resume <taskId> [--timeout-sec N]` | Retoma uma task `blocked` (timeout, interrupção, cota, login…), reutilizando a sessão nativa; `--timeout-sec` dá mais tempo à retomada. |
 | `duo models [--refresh] [--json]` | Modelos disponíveis nas contas conectadas (Claude e Codex), com nível, esforços, uso extra, origem, recomendado/legado do fornecedor, sucessor e aposentadoria, ferramentas (ex.: geração de imagem) e a fonte usada. Sem inferência; cache de 6 h por versão das CLIs (1 h se alguma fonte estiver degradada). |
 | `duo recommend [--request <pedido.json>] [--kind …] [--needs image_generation] [--paths …] [--risk …] [--brain …] [--brain-model …]` | Recomendação determinística por evidência, capacidade e disponibilidade. A saída inclui `tier`, `effort` e `selection`, além do executor/modelo, ou indica fazer você mesmo. `--request` fornece objetivo, escopo e aceite reais. |
-| `duo status [--run-id <id>] [--json]` | Runs, tasks e vagas ocupadas pelos executores. Detecta interrupções (ponte morta) e marca como `blocked`. |
+| `duo status [--run-id <id>] [--json]` | Runs, tasks, vagas ocupadas pelos executores e o próximo comando de cada task. Detecta interrupções (ponte morta) e marca como `blocked`. |
 | `duo report [--run-id] [--json]` | Relatório determinístico com a origem de cada número. |
 | `duo cancel --run-id <id>` | Encerra ponte e executor (árvore de processos) e marca `cancelled`. |
 | `duo apply --task-id <id>` | Integra o patch de uma task `worktree`, só se HEAD e os arquivos tocados pelo patch não mudaram. |
