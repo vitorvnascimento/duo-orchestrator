@@ -101,7 +101,14 @@ export function git(cwd: string, args: string[], timeoutMs = 60_000, input?: Buf
   // Valor vazio de diff.command/textconv não basta: a geração de diff deve ignorar ambos.
   if (args[0] === "diff") args = ["diff", "--ignore-submodules=dirty", "--no-ext-diff", "--no-textconv", ...args.slice(1)];
   if (args[0] === "status") args = ["status", "--ignore-submodules=dirty", ...args.slice(1)];
-  return runQuick(gitBin(), [...off, ...args], { cwd, env: gitEnv(), timeoutMs, input });
+  return runQuick(gitBin(), [...off, ...args], { cwd, env: gitEnv(), timeoutMs, input, maxBuffer: 64 * 1024 * 1024 });
+}
+
+/** Lista vazia só vale fora de um repositório. Dentro dele, falha do git lança: "nada mudou" sem prova aprovaria
+ * uma mudança fora do escopo. */
+function emptyOutsideRepo(cwd: string, what: string, r: { stderr: string; error?: string }): string[] {
+  if (repoRoot(cwd) === null) return [];
+  throw new Error(`git ${what} falhou; não dá para conferir os arquivos do projeto: ${(r.error ?? r.stderr).trim().slice(0, 300)}`);
 }
 
 export function repoRoot(cwd: string): string | null {
@@ -125,14 +132,14 @@ export function headCommit(cwd: string): string | null {
 export function listFiles(cwd: string, paths: string[]): string[] {
   if (paths.length === 0) return [];
   const r = git(cwd, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths]);
-  if (!r.ok) return [];
+  if (!r.ok) return emptyOutsideRepo(cwd, "ls-files", r);
   return [...new Set(r.stdout.split("\0").filter(Boolean))];
 }
 
 /** Caminhos com alteração no working tree (inclui não rastreados). */
 export function dirtyPaths(cwd: string): string[] {
   const r = git(cwd, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
-  if (!r.ok) return [];
+  if (!r.ok) return emptyOutsideRepo(cwd, "status", r);
   const out: string[] = [];
   const parts = r.stdout.split("\0");
   for (let i = 0; i < parts.length; i++) {

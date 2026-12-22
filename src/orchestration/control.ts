@@ -10,6 +10,7 @@ import { captureState, componentsAreReal, git, gitBin, gitEnv, gitFilterHit, pat
 import { redact } from "../redact.js";
 import { inScope, isDenied, mayWrite, validateScope } from "../permissions/scope.js";
 import { TRANSITIONS, canTransition, isTerminal, transition } from "../state/machine.js";
+import { processStartTime, startedAfterReservation } from "../state/process-identity.js";
 import { recoverSlotsLocked, withAdmission } from "../state/slots.js";
 import { present, removeWithRetry, Store } from "../state/store.js";
 import { driftNeedsSettling, driftOutstanding, executorMaybeAlive, finishDrift, recordChildExit, childSignalable } from "./drift-check.js";
@@ -129,18 +130,23 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
     } catch (error) { chainErrors.add(`${id} (${(error as Error).message})`); }
   }
 
+  // PID devolvido ao sistema e reaproveitado: o processo nasceu depois do registro, então não é nosso e nunca é sinalizado.
+  // shortcut: só o macOS informa a hora de início (processStartTime); nos demais o PID vivo continua valendo como nosso.
+  const reused = (pid: number, since: string | undefined) => since !== undefined && startedAfterReservation(since, processStartTime(pid));
+  const bridgeAlive = (t: Task) => !!t.pids.bridge && isPidAlive(t.pids.bridge) && !reused(t.pids.bridge, t.history?.findLast((h) => h.to === "running")?.at);
+
   // 1) pede à ponte ativa que encerre o executor e registre o checkpoint.
   for (const task of tasks()) {
-    if (task.state === "running" && task.pids.bridge && isPidAlive(task.pids.bridge) && process.platform !== "win32") {
+    if (task.state === "running" && process.platform !== "win32" && bridgeAlive(task)) {
       try {
-        process.kill(task.pids.bridge, "SIGTERM");
+        process.kill(task.pids.bridge!, "SIGTERM");
       } catch {
         /* já terminou */
       }
     }
   }
   const deadline = Date.now() + graceMs;
-  while (Date.now() < deadline && tasks().some((t) => t.state === "running" && t.pids.bridge && isPidAlive(t.pids.bridge))) {
+  while (Date.now() < deadline && tasks().some((t) => t.state === "running" && bridgeAlive(t))) {
     await sleep(200);
   }
   // 2) se não saiu (ou no Windows), encerra a árvore do executor e a ponte à força.
@@ -160,11 +166,11 @@ export async function cancelRun(projectRoot: string, runId: string, graceMs = 10
       if (!childSignalable(task.pids)) unstopped.push(task.taskId);
       // Sinal entregue não prova o fim: a prova só é gravada abaixo, depois de ver a árvore parada.
       // a árvore pode ter saído entre a conferência e o sinal: falha de kill só conta se ela continua viva
-      else if (isPidTreeAlive(task.pids.child)) { if (!killPidTree(task.pids.child, "SIGKILL") && isPidTreeAlive(task.pids.child)) unstopped.push(task.taskId); }
+      else if (isPidTreeAlive(task.pids.child) && !reused(task.pids.child, task.pids.childStartedAt)) { if (!killPidTree(task.pids.child, "SIGKILL") && isPidTreeAlive(task.pids.child)) unstopped.push(task.taskId); }
       else if (!recorded(task, task.pids.child)) unrecorded.push(task.taskId); // guarda a primeira prova
     }
     // kill que falha porque a ponte já saiu não é falha do cancel
-    if (task.state === "running" && task.pids.bridge && isPidAlive(task.pids.bridge) && !killPidTree(task.pids.bridge, "SIGKILL") && isPidAlive(task.pids.bridge)) bridgeUnstopped.push(task.taskId);
+    if (task.state === "running" && task.pids.bridge && bridgeAlive(task) && !killPidTree(task.pids.bridge, "SIGKILL") && isPidAlive(task.pids.bridge)) bridgeUnstopped.push(task.taskId);
     const fresh = load(task.taskId);
     if (!fresh) { skipped.push(task.taskId); continue; } // ilegível depois do sinal: segue com as demais, cancel incompleto
     // PID gravado pelo spawn depois da primeira leitura: o executor (destacado no POSIX) sobreviveria à ponte morta.
@@ -680,7 +686,12 @@ export function modeWidening(files: { rel: string; mode: number }[], mask: numbe
   return files.filter(({ mode }) => widens(mode, mask)).map(({ rel }) => rel);
 }
 
+/** Mesma trava do apply: os dois gravam a task inteira, e a cópia velha de um apagaria a decisão do outro. */
 export function acceptTask(projectRoot: string, taskId: string, accepted: boolean, note: string, env: NodeJS.ProcessEnv = process.env): { ok: boolean; message: string } {
+  return withAdmission(projectRoot, () => acceptAdmitted(projectRoot, taskId, accepted, note, env));
+}
+
+function acceptAdmitted(projectRoot: string, taskId: string, accepted: boolean, note: string, env: NodeJS.ProcessEnv): { ok: boolean; message: string } {
   const store = new Store(projectRoot);
   const task = store.findTask(taskId);
   if (!task) return { ok: false, message: `task não encontrada: ${taskId}` };

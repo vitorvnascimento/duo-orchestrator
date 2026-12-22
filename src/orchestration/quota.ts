@@ -94,8 +94,10 @@ export function observeTaskQuota(store: Store, provider: Provider, outcome: Pars
       usedPercent: null, resetsAt: iso(rl.resetsAt), observedAt: new Date().toISOString(), source: "claude-rate-limit-event", affectedModels: null });
   }
   if (outcome.errorKind === "quota") {
+    // Reset vencido (observação antiga) expiraria na hora a cota que acabou de esgotar; sem reset futuro vale o TTL.
+    const future = (reset: string | null | undefined) => reset && Date.parse(reset) > Date.now() ? reset : null;
     updateQuota(store, provider, (previous) => ({ status: "exhausted", usedPercent: previous?.usedPercent ?? null,
-      resetsAt: iso(rl?.resetsAt) ?? previous?.resetsAt ?? null, observedAt: new Date().toISOString(), source: "task-error",
+      resetsAt: future(iso(rl?.resetsAt)) ?? future(previous?.resetsAt), observedAt: new Date().toISOString(), source: "task-error",
       affectedModels: previous?.status === "exhausted" && (!previous.affectedModels || model && previous.affectedModels.includes(model)) ? previous.affectedModels : null }));
   }
 }

@@ -193,6 +193,7 @@ export function loadConfig(projectRoot: string): DuoConfig {
   if (!["economico", "equilibrado", "qualidade"].includes(cfg.policy)) problems.push("policy");
   if (!["balance", "preserve-codex", "preserve-claude"].includes(cfg.quotaPreference)) problems.push("quotaPreference");
   if (!Number.isInteger(cfg.limits.maxDelegationsPerRun) || cfg.limits.maxDelegationsPerRun < 1) problems.push("limits.maxDelegationsPerRun");
+  if (typeof cfg.limits.qualityBudgetAuthorized !== "boolean") problems.push("limits.qualityBudgetAuthorized (boolean)");
   const mce = cfg.limits.maxConcurrentExecutors;
   if (mce !== null && (!Number.isInteger(mce) || mce < 1)) problems.push("limits.maxConcurrentExecutors (inteiro >= 1, ou null para sem limite)");
   const rawLimits = (raw as { limits?: Record<string, unknown> } | null)?.limits;

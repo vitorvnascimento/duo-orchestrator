@@ -243,16 +243,20 @@ function readClaudeLayers(files: string[], warnings: string[]): ClaudeSettingsLa
   return layers;
 }
 
-function inspectClaudeLayer(layer: ClaudeSettingsLayer, allowLoopbackProxy: boolean, conflicts: string[], warnings: string[]): void {
+/** No Windows o nome da variável não diferencia caixa: `Anthropic_Api_Key` nas settings vale como `ANTHROPIC_API_KEY`. */
+const envName = (name: string, platform: NodeJS.Platform): string => (platform === "win32" ? name.toUpperCase() : name);
+
+function inspectClaudeLayer(layer: ClaudeSettingsLayer, allowLoopbackProxy: boolean, conflicts: string[], warnings: string[], platform: NodeJS.Platform): void {
   const { file, settings } = layer;
   if (hasOwn(settings, "apiKeyHelper")) conflicts.push(`${file}: define apiKeyHelper (credencial de API teria precedência sobre a assinatura)`);
   if (settings.forceLoginMethod === "console") conflicts.push(`${file}: forceLoginMethod=console (login de API)`);
   const envBlock = settings.env;
   if (typeof envBlock !== "object" || envBlock === null || Array.isArray(envBlock)) return;
-  for (const key of Object.keys(envBlock)) {
+  for (const [name, value] of Object.entries(envBlock)) {
+    const key = envName(name, platform);
     if (!BILLING_ENV.includes(key)) continue;
     if (key === "ANTHROPIC_BASE_URL") {
-      const origin = allowLoopbackProxy ? loopbackProxyOrigin((envBlock as Record<string, unknown>)[key]) : null;
+      const origin = allowLoopbackProxy ? loopbackProxyOrigin(value) : null;
       if (origin) {
         warnings.push(`${file}: proxy local (loopback) autorizado por billing.allowLoopbackProxy: ${origin}`);
         continue;
@@ -270,6 +274,7 @@ export function claudeSettingsConflicts(
   env: NodeJS.ProcessEnv,
   allowLoopbackProxy = false,
   settingSources = "user",
+  platform: NodeJS.Platform = process.platform,
 ): { conflicts: string[]; warnings: string[] } {
   const conflicts: string[] = [];
   const warnings: string[] = [];
@@ -303,11 +308,12 @@ export function claudeSettingsConflicts(
     }
     const envBlock = settings.env;
     if (typeof envBlock !== "object" || envBlock === null || Array.isArray(envBlock)) continue;
-    for (const key of Object.keys(envBlock)) {
+    for (const [name, value] of Object.entries(envBlock)) {
+      const key = envName(name, platform);
       if (!BILLING_ENV.includes(key)) continue;
       // Credential-bearing environment values are represented by presence and
       // source only. The loopback URL is the sole value needed for validation.
-      if (key === "ANTHROPIC_BASE_URL") effectiveEnv.set(key, { source: layer.file, value: (envBlock as Record<string, unknown>)[key] });
+      if (key === "ANTHROPIC_BASE_URL") effectiveEnv.set(key, { source: layer.file, value });
       else effectiveEnv.set(key, { source: layer.file });
     }
   }
@@ -315,7 +321,6 @@ export function claudeSettingsConflicts(
   if (apiKeyHelperSource) conflicts.push(`${apiKeyHelperSource}: define apiKeyHelper (credencial de API teria precedência sobre a assinatura)`);
   if (forceLoginMethod === "console" && forceLoginMethodSource) conflicts.push(`${forceLoginMethodSource}: forceLoginMethod=console (login de API)`);
   for (const [key, value] of effectiveEnv) {
-    if (!BILLING_ENV.includes(key)) continue;
     if (key === "ANTHROPIC_BASE_URL") {
       const origin = allowLoopbackProxy ? loopbackProxyOrigin(value.value) : null;
       if (origin) {
@@ -330,7 +335,7 @@ export function claudeSettingsConflicts(
 
   // Managed settings are intentionally checked independently and conservatively.
   // A lower-priority file must not hide a managed billing policy from the report.
-  for (const layer of readClaudeLayers(files.managed, warnings)) inspectClaudeLayer(layer, allowLoopbackProxy, conflicts, warnings);
+  for (const layer of readClaudeLayers(files.managed, warnings)) inspectClaudeLayer(layer, allowLoopbackProxy, conflicts, warnings, platform);
   return { conflicts, warnings };
 }
 

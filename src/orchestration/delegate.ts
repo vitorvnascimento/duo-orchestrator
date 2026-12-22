@@ -462,6 +462,11 @@ export async function delegate(opts: DelegateOptions): Promise<DelegateOutcome> 
     if (childSignalable(task.pids) && isPidTreeAlive(task.pids.child!)) {
       return invalid(`o executor da task ${task.taskId} ainda está ativo (pid ${task.pids.child}); rode duo cancel --run-id ${run.runId} antes de retomar`);
     }
+    // A ponte grava o PID na vaga antes de gravá-lo na task: se caiu entre os dois, só a vaga sabe que o executor vive.
+    const held = activeSlots(projectRoot).find((slot) => chain!.attempts.some((a) => a.taskId === slot.taskId));
+    if (held) {
+      return invalid(`uma tentativa anterior (${held.taskId}) ainda ocupa a vaga de executor${held.childPid ? ` (pid ${held.childPid})` : ""}; confira se o executor terminou e, se a vaga ficou órfã, libere-a (veja o nonce em duo doctor) antes de retomar`);
+    }
     // Conferência pós-tarefa da tentativa anterior com o PID dela (a admissão zera o PID): termina antes da nova.
     if (driftNeedsSettling(task)) {
       try { finishDrift(store, task, opts.env ?? process.env, { executorAlive: executorMaybeAlive(task.pids.child, task.pids.childExited, task.pids.leaderExited), recovery: true }); }
@@ -857,7 +862,7 @@ export async function delegate(opts: DelegateOptions): Promise<DelegateOutcome> 
         return { exitCode: out.exitCode, summary: summarize(task) };
       }
       if (task.isolation === "in-place" && (task.verification?.filesChangedActual.length
-        || (task.base && diffStates(projectRoot, baseState(task), entries.map((e) => e.rel)).changed.some((p) => !p.startsWith(".duo/"))))) {
+        || changedInPlace(projectRoot, task, entries))) {
         task.limitations.push(`${out.quotaExceeded || out.capacityUntil ? "fallback de cota/capacidade não aplicado" : "escalada não aplicada"}: a tentativa alterou arquivos in-place; decida no cérebro`);
         store.saveTask(task);
         return { exitCode: out.exitCode, summary: summarize(task) };
@@ -996,17 +1001,20 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
   const inherited = worktreeMode ? inheritedConfigRefusal() : null;
   if (inherited) return block(inherited.error);
   if (!task.base) {
-    const state = captureState(projectRoot, scopeRels);
-    const dirtyInScope = dirtyPaths(projectRoot).filter((p) => !p.startsWith(".duo/") && inScope(p, entries));
+    let state: TreeState, dirty: string[];
+    try { state = captureState(projectRoot, scopeRels); dirty = dirtyPaths(projectRoot); }
+    catch (error) { return block((error as Error).message); }
+    const dirtyInScope = dirty.filter((p) => !p.startsWith(".duo/") && inScope(p, entries));
     if (worktreeMode) {
       if (!state.head) return block("isolation=worktree requer ao menos um commit");
     } else if (isWriteKind(task.kind)) {
-      const snap = snapshotFiles(projectRoot, state.scopeFiles, snapshotDir, cfg.limits.maxSnapshotBytes);
+      const snap = snapshotFiles(projectRoot, state.scopeFiles.filter((rel) => !isDenied(rel, cfg.scope.deny)), snapshotDir, cfg.limits.maxSnapshotBytes);
       if (snap.skipped.length) task.limitations.push(`snapshot excedeu o limite; diff exato indisponível para: ${snap.skipped.join(", ")}`);
     }
     task.base = { head: state.head, snapshot: null, dirtyInScope, hashes: state.hashes };
   } else if (!worktreeMode) {
-    alreadyModified = diffStates(projectRoot, baseState(task), scopeRels).changed.filter((p) => !p.startsWith(".duo/"));
+    try { alreadyModified = diffStates(projectRoot, baseState(task), scopeRels).changed.filter((p) => !p.startsWith(".duo/")); }
+    catch (error) { return block((error as Error).message); }
   }
 
   let execCwd = projectRoot;
@@ -1036,7 +1044,9 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
       const r = worktreeAdd(projectRoot, wt, task.base.head as string);
       if (!r.ok) return block(`falha ao criar worktree: ${redact(r.stderr.slice(0, 300))}`);
       const snapshot = worktreeSnapshot(projectRoot, wt, { excludePaths: ctx.excludePaths, deny: cfg.scope.deny, maxBytes: cfg.limits.maxSnapshotBytes });
-      const drift = !snapshot.ok ? [] : diffStates(projectRoot, baseState(task), scopeRels).changed.filter((rel) => !rel.startsWith(".duo/") && inScope(rel, entries));
+      let drift: string[] = [];
+      try { if (snapshot.ok) drift = diffStates(projectRoot, baseState(task), scopeRels).changed.filter((rel) => !rel.startsWith(".duo/") && inScope(rel, entries)); }
+      catch (error) { drift = [(error as Error).message]; }
       if (!snapshot.ok || headCommit(projectRoot) !== task.base.head || drift.length) {
         // Só descarta a cópia recém-criada; nenhum executor chegou a escrever nela.
         const removed = git(projectRoot, ["worktree", "remove", "--force", wt]);
@@ -1318,12 +1328,13 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
   let nextActionCheckpoint = 1;
   let result: Awaited<ReturnType<typeof runProcess>>;
   // No Windows não há SIGTERM tratável: `duo cancel` só marca o run, e a ponte percebe aqui e encerra o executor.
-  const cancelWatch = process.platform === "win32"
+  const watchCancel = (abort: AbortController) => process.platform === "win32"
     ? setInterval(() => {
       // Erro de leitura (arquivo preso por um instante) não pode escapar do timer: tenta de novo no próximo ciclo.
-      try { if (store.loadRun(run.runId)?.cancelled) nativeAbort.abort(); } catch { /* próximo ciclo */ }
+      try { if (store.loadRun(run.runId)?.cancelled) abort.abort(); } catch { /* próximo ciclo */ }
     }, 300)
     : null;
+  const cancelWatch = watchCancel(nativeAbort);
   // Fronteira real do spawn: depois de toda gravação e espera (updateRun pode tentar de novo sob disputa). Recusa aqui
   // fica cobrada (os contadores do store só sobem): o caso exige trocar o binário numa janela de milissegundos e
   // gastar uma invocação é o lado seguro.
@@ -1378,6 +1389,7 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
         gemPrep?.attempt.setChildPid(pid);
         lock.registerChildPid(pid);
         task.pids.child = pid;
+        task.pids.childStartedAt = new Date().toISOString();
         delete task.pids.childExited;
         delete task.pids.leaderExited;
         store.saveTask(task);
@@ -1485,7 +1497,7 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
     if (outcome.usage) outcome.usage = Object.fromEntries(Object.entries(outcome.usage).filter(([key]) => ["input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens", "cache_write_input_tokens"].includes(key)));
   }
   const lockIntact = lock.intact();
-  const cancelledExternally = store.loadRun(run.runId)?.cancelled === true;
+  let cancelledExternally = store.loadRun(run.runId)?.cancelled === true;
 
   const nativeSessionMismatch = computerUse && !!previousNativeSessionId && outcome.sessionId !== previousNativeSessionId;
   if (outcome.sessionId && !computerUse) task.native.sessionId = outcome.sessionId;
@@ -1613,8 +1625,28 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
 
   const processOk = !result.timedOut && !result.cancelled && !result.outputLimitExceeded && !result.spawnError && !cancelledExternally;
   const violations = [...verification.outOfScope, ...verification.deniedTouched];
-  if (!computerUse && processOk && !nativeFailure && lockIntact && violations.length === 0 && !outcome.errorKind && outcome.report?.status === "completed" && !verification.staleBase) {
-    verification.acceptance = await runAcceptance(task.acceptanceCommands, cfg, execCwd, childEnv(env, { DUO_DEPTH: "1" }).env, ctx.signal);
+  if (task.acceptanceCommands.length && !computerUse && processOk && !nativeFailure && lockIntact && violations.length === 0 && !outcome.errorKind && outcome.report?.status === "completed" && !verification.staleBase) {
+    // O aceite roda código do projeto por minutos: o cancelamento continua valendo, e o que ele mudar no disco
+    // depois da conferência faria o patch guardado ser diferente do código testado.
+    const abort = new AbortController(), watch = watchCancel(abort);
+    const files = verification.filesChangedActual, hashes = () => files.map((rel) => hashPath(join(execCwd, rel)));
+    try {
+      const before = hashes(), dirty = new Set(dirtyPaths(execCwd));
+      verification.acceptance = await runAcceptance(task.acceptanceCommands, cfg, execCwd, childEnv(env, { DUO_DEPTH: "1" }).env,
+        ctx.signal ? AbortSignal.any([ctx.signal, abort.signal]) : abort.signal);
+      const after = hashes(), altered = files.filter((_, i) => before[i] !== after[i]);
+      if (altered.length) verification.acceptanceChanged = altered;
+      const extra = dirtyPaths(execCwd).filter((rel) => !dirty.has(rel) && !files.includes(rel) && !rel.startsWith(".duo/"));
+      if (extra.length) task.limitations.push(`o aceite criou ou alterou arquivos que não estão no patch: ${extra.slice(0, 5).join(", ")}${extra.length > 5 ? ` e mais ${extra.length - 5}` : ""}`);
+    } catch (error) {
+      return block((error as Error).message);
+    } finally {
+      if (watch) clearInterval(watch);
+    }
+    cancelledExternally = ctx.signal?.aborted === true || store.loadRun(run.runId)?.cancelled === true;
+  }
+  if (!computerUse && result.exitCode !== 0 && outcome.report?.status === "completed" && !outcome.errorKind) {
+    task.limitations.push(`o ${task.executor} entregou o relatório, mas saiu com ${result.exitCode === null ? `sinal ${result.signal ?? "desconhecido"}` : `código ${result.exitCode}`}`);
   }
   for (const w of [...new Set(outcome.warnings)].slice(0, 5)) task.limitations.push(`aviso do ${task.executor}: ${w}`);
   if (!computerUse && task.model.requested && task.model.reported && !matchesRequest(task.model.reported) && !sameModelIdentity(ctx.catalog, task.executor, task.model.requested, task.model.reported, "loose")) {
@@ -1707,6 +1739,13 @@ export function modelMatches(requested: string, reported: string): boolean {
   return sameModelIdentity(null, "claude", requested, reported, "loose");
 }
 
+/** A tentativa mexeu no projeto? Sem resposta do git, conta como sim: nenhuma nova tentativa roda por cima. */
+function changedInPlace(projectRoot: string, task: Task, entries: ScopeEntry[]): boolean {
+  if (!task.base) return false;
+  try { return diffStates(projectRoot, baseState(task), entries.map((e) => e.rel)).changed.some((p) => !p.startsWith(".duo/")); }
+  catch { return true; }
+}
+
 function baseState(task: Task): TreeState {
   return { head: task.base?.head ?? null, hashes: task.base?.hashes ?? {}, scopeFiles: [] };
 }
@@ -1751,7 +1790,7 @@ function verify(ctx: ExecCtx, execCwd: string, outcome: ParsedOutcome, lockIntac
     if (otherDrift.length) task.limitations.push(`o projeto mudou fora do patch desde o snapshot: ${otherDrift.join(", ")}`);
   } else {
     changed = diffStates(projectRoot, baseState(task), scopeRels).changed.filter((x) => !x.startsWith(".duo/"));
-    const inScopeChanged = changed.filter((x) => inScope(x, entries));
+    const inScopeChanged = changed.filter((x) => inScope(x, entries) && !isDenied(x, cfg.scope.deny));
     const diff = diffAgainstSnapshot(projectRoot, join(task.artifactsDir, "snapshot"), inScopeChanged);
     if (diff) {
       diffPath = join(task.artifactsDir, "changes.diff");
@@ -1847,6 +1886,9 @@ function decide(
   // Gemini: só vale a imagem que a própria ponte colocou (mesmo SHA-256); qualquer outra no alvo veio por fora do gate.
   if (task.needs.includes("image_generation") && task.executor === "gemini" && !(task.evidence?.images ?? []).some((i) => i.generatedByExecutorTool)) {
     return ["failed", "imagem do gemini não colocada pela ponte: o alvo não tem a imagem gerada pelo agy"];
+  }
+  if (v.acceptanceChanged) {
+    return ["failed", `o comando de aceite alterou arquivos já conferidos (${v.acceptanceChanged.join(", ")}); o resultado guardado não é o código testado. Use um comando que só verifique (ex.: --check).`];
   }
   const failedAcceptance = v.acceptance.filter((a: AcceptanceResult) => !a.passed);
   if (adaptive && v.claimsMismatch.length) return ["failed", `overclaim: ${v.claimsMismatch.join("; ")}`, true];

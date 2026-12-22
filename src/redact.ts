@@ -1,4 +1,5 @@
 // Redação de segredos antes de qualquer persistência (logs, artefatos, telemetria).
+const SECRET_NAME = "(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|password|authorization)";
 const PATTERNS: RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g,
   /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
@@ -10,7 +11,10 @@ const PATTERNS: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
-  /("?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|password|authorization)"?\s*[:=]\s*"?)[^"\s,}\\]{6,}/gi,
+  // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
+  new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?:[^"\\\n]|\\.)+(?=")`, "gi"),
+  new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?:[^"\\\n]|\\\\(?:\\\\|\\"|[^"\\]))+(?=\\")`, "gi"),
+  new RegExp(String.raw`("?${SECRET_NAME}"?\s*[:=]\s*"?)[^"\s,}\\]{6,}`, "gi"),
 ];
 
 const SECRET_ENV_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;

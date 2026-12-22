@@ -90,6 +90,8 @@ export type Verification = {
   deniedTouched: string[];
   claimsMismatch: string[];
   acceptance: AcceptanceResult[];
+  /** Arquivos já conferidos que o comando de aceite alterou: o resultado guardado não é o código testado. */
+  acceptanceChanged?: string[];
   staleBase: boolean;
   lockIntact: boolean;
   partialWork: boolean;
@@ -204,7 +206,7 @@ export type Task = {
   /** childExited: o fim do executor já foi visto; o PID fica só como prova para a conferência e nunca é sinalizado.
    * leaderExited (Windows): o processo principal saiu, mas descendentes podem seguir; o PID nunca é sinalizado (pode
    * voltar a outro processo), e a conferência continua tratando o executor como talvez vivo. */
-  pids: { bridge: number | null; child: number | null; childExited?: boolean; leaderExited?: boolean };
+  pids: { bridge: number | null; child: number | null; childExited?: boolean; leaderExited?: boolean; /** Hora do spawn: processo com o mesmo PID nascido depois dela é outro. */ childStartedAt?: string };
   invocations: number;
   artifactsDir: string;
   worktree: string | null;
