@@ -165,7 +165,13 @@ it("includes loaded project opt-in and cache evidence in doctor JSON and text wi
     assert.deepEqual(report.ready, { claude: false, codex: false, gemini: false });
     assert.deepEqual(report.executorSlots, []);
     const text = formatDoctor(report);
-    assert.match(text, new RegExp(`configuredOptIn=${enabled}`));
+    assert.match(text, /executores: claude não instalado · codex não instalado · gemini desligado/);
+    if (!enabled) {
+      assert.match(text, /computer use: desligado \(computerUse\.enabled=false\)/);
+      assert.doesNotMatch(text, /configuredOptIn/);
+      continue;
+    }
+    assert.match(text, /configuredOptIn=true/);
     assert.match(text, /computer-use@openai-bundled: pluginPresent=true/);
     assert.match(text, /unified-computer-use@openai-bundled: runtimePresent=true/);
     assert.match(text, new RegExp(`available=${available} \\(prerequisites only\\) \\| appEnforcement=codex-app-approvals`));

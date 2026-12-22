@@ -8,6 +8,13 @@ const leitura = atom({ plugin: 'codex-ativos', key: 'leitura' } as const, null, 
 const PERIODO_MS = 5000
 const MAX_LINHAS = 10 // o total no cabeçalho é sempre o real
 
+// Rótulos em português; valor sem tradução aparece como veio.
+const ROTULOS: Record<string, string> = {
+  running: 'rodando', starting: 'iniciando', 'in-place': 'na pasta do projeto', worktree: 'em cópia isolada',
+  'duo implement': 'duo implementação', 'duo review': 'duo revisão', 'duo test': 'duo testes', 'duo investigate': 'duo investigação', 'duo asset': 'duo imagem',
+}
+const rotulo = (v: string): string => (Object.hasOwn(ROTULOS, v) ? ROTULOS[v]! : v)
+
 function duracao(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
   const h = Math.floor(s / 3600)
@@ -55,7 +62,7 @@ export const register: Register = on => {
         </Text>
         {l.ativos.slice(0, MAX_LINHAS).map(a => (
           <Text key={`${a.source}:${a.id}`} dimColor>
-            {`  ${a.kind} · ${a.repo} · ${duracao(l.at - a.startedAt)}${a.phase ? ` · ${a.phase}` : ''}`}
+            {`  ${rotulo(a.kind)} · ${a.repo} · ${duracao(l.at - a.startedAt)}${a.phase ? ` · ${rotulo(a.phase)}` : ''}`}
           </Text>
         ))}
         {n > MAX_LINHAS ? <Text dimColor>{`  e mais ${n - MAX_LINHAS}`}</Text> : null}

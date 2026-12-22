@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Provider } from "../config.js";
 import { quotaStates, quotaStatus, saveQuota } from "../orchestration/quota.js";
 import { readJson, Store, updateJsonLocked } from "../state/store.js";
-import type { Run, Task } from "../state/types.js";
+import type { Run, Selection, Task } from "../state/types.js";
 
 export type QuotaEntry = {
   provider: Provider;
@@ -183,6 +183,9 @@ function runSummary(run: Run, tasks: Task[]): Record<string, unknown> {
   };
 }
 
+export const selectionText = (s: Selection): string =>
+  `seleção: ${s.model ?? "modelo padrão do cliente"} · esforço ${s.effort ?? "padrão"} · nível ${s.tier}${s.attempt > 1 ? ` · tentativa ${s.attempt}` : ""}`;
+
 export function formatReportText(r: Record<string, unknown>): string {
   const lines: string[] = [];
   lines.push(`Relatório duo — ${String(r.scope)} — ${String(r.generatedAt)}`);
@@ -207,7 +210,7 @@ export function formatReportText(r: Record<string, unknown>): string {
     lines.push(`  ${p}: ${String(q.status)}${q.usedPercent != null ? ` — ${String(q.usedPercent)}% usado` : ""}${q.resetsAt ? ` — reset ${String(q.resetsAt)}` : ""}${q.recordedAt ? ` (registrado ${String(q.recordedAt)})` : ""}${extra}`);
   }
   for (const run of r.runs as { tasks: { taskId: string; selection?: Task["selection"] }[] }[]) {
-    for (const task of run.tasks) if (task.selection) lines.push(`\n${task.taskId} seleção: ${JSON.stringify(task.selection)}`);
+    for (const task of run.tasks) if (task.selection) lines.push(`\n${task.taskId} ${selectionText(task.selection)}`, ...task.selection.reason.map((x) => `  - ${x}`));
   }
   lines.push("\nObservações:");
   for (const n of r.notes as string[]) lines.push(`  - ${n}`);

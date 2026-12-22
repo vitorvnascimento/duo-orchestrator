@@ -247,7 +247,9 @@ describe("duo recommend", () => {
     for (const command of ["status", "report"]) {
       const json = cli(s, [command, "--json"], env);
       assert.deepEqual(JSON.parse(json.stdout).runs[0].tasks[0].selection, t.selection);
-      assert.match(cli(s, [command], env).stdout, /seleção:/);
+      const out = cli(s, [command], env).stdout;
+      assert.match(out, /seleção: \S+ · esforço \S+ · nível light/);
+      assert.doesNotMatch(out, /complexitySignals/);
     }
     const disabled = cli(s, ["delegate", "--request", path, "--no-adaptive"], env);
     assert.equal(disabled.status, 0, disabled.stdout);
@@ -280,6 +282,18 @@ describe("duo recommend", () => {
     const text = cli(s, ["recommend", "--kind", "review", "--paths", "src/", "--risk", "high"]);
     assert.match(text.stdout, /Recomendação:/);
   });
+});
+
+it("status diz o próximo comando de cada task e para de pedir o que já foi feito", () => {
+  sb = makeSandbox(); const s = sb;
+  const d = cli(s, ["delegate", "--request", s.request(baseRequest("claude", { isolation: "worktree" }))], { FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const nova = 1;\n" }) });
+  assert.equal(d.status, 0, d.stdout + d.stderr);
+  const id = JSON.parse(d.stdout).taskId as string;
+  assert.match(cli(s, ["status"]).stdout, new RegExp(`próximo: duo apply --task-id ${id}`));
+  assert.equal(cli(s, ["apply", "--task-id", id]).status, 0);
+  assert.match(cli(s, ["status"]).stdout, new RegExp(`próximo: registrar decisão: duo accept --task-id ${id}`));
+  assert.equal(cli(s, ["accept", "--task-id", id]).status, 0);
+  assert.doesNotMatch(cli(s, ["status"]).stdout, /próximo:/);
 });
 
 it("status mostra os runs e tasks legíveis e lista a Chain ilegível, sem abortar", () => {

@@ -301,12 +301,15 @@ export function formatDoctor(r: DoctorReport): string {
   lines.push(`duo doctor — ${sys.platform}/${sys.arch} node ${sys.node} | ${sys.git}`);
   const proj = r.project as Record<string, unknown>;
   lines.push(`projeto: ${String(proj.root ?? (proj.rootError ? `(raiz do repositório ilegível: ${String(proj.rootError)})` : "(fora de repositório Git)"))} | config: ${String(proj.config)}`);
+  const providers = Object.entries(r.providers as Record<Provider, Record<string, unknown>>) as [Provider, Record<string, unknown>][];
+  lines.push(`executores: ${providers.map(([p, info]) => `${p} ${r.ready[p] ? "pronto" : info.enabled === false ? "desligado" : info.installed ? "BLOQUEADO (motivo abaixo)" : "não instalado"}`).join(" · ")}`);
   for (const slot of r.executorSlots ?? []) {
     lines.push(`slot ${slot.slot}: ${slot.taskId}, ponte pid ${slot.pid}, exclusive=${slot.exclusive === true}, nonce=${slot.nonce}`);
     if (slot.exclusive || (slot as { phase?: string }).phase === "spawning") lines.push("  Reserva órfã: verifique que ponte, executor e descendentes terminaram; então duo doctor --release-slot <nonce> --confirm-executor-stopped. Recuperação compara nascimento da ponte com o slot e recusa filho auditado vivo; nunca mata PID não verificado.");
   }
-  if (r.computerUse) {
-    const cu = r.computerUse;
+  const cu = r.computerUse;
+  if (cu && !cu.configuredOptIn) lines.push("computer use: desligado (computerUse.enabled=false)");
+  else if (cu) {
     lines.push(`\n[computer use — prerequisites]\n  configuredOptIn=${cu.configuredOptIn} | platform=${cu.platform} | macosSupported=${cu.macosSupported}`);
     lines.push(`  ${cu.plugin}: pluginPresent=${cu.pluginPresent} (optional legacy package; local cache only)`);
     lines.push(`  ${cu.runtime}: runtimePresent=${cu.runtimePresent} (local cache only)`);
@@ -316,7 +319,7 @@ export function formatDoctor(r: DoctorReport): string {
   const drift = r.geminiDrift as { taskId: string; changed: number; incomplete: boolean } | "indisponível" | undefined;
   if (drift === "indisponível") lines.push("conferência pós-tarefa do gemini: histórico indisponível (leitura falhou); o resto do diagnóstico segue");
   else if (drift) lines.push(`conferência pós-tarefa do gemini: ${drift.taskId} — ${drift.changed} caminho(s) mudaram fora da worktree${drift.incomplete ? "; conferência incompleta" : ""}; apply pede --ack-drift`);
-  for (const [p, info] of Object.entries(r.providers as Record<string, Record<string, unknown>>)) {
+  for (const [p, info] of providers) {
     lines.push(`\n[${p}]`);
     if (p === "gemini") {
       if (info.enabled === false) { lines.push("  desligado (executors.gemini.enabled=false)"); continue; }
@@ -363,7 +366,6 @@ export function formatDoctor(r: DoctorReport): string {
     lines.push(`  codex: ${cat.codex}`);
     if (cat.gemini) lines.push(`  gemini: ${cat.gemini}`);
   }
-  for (const [d, s] of Object.entries(r.directions as Record<string, string>)) lines.push(`${d}: ${s}`);
   const others = r.otherOrchestrators as string[];
   if (others.length) {
     lines.push("\nOutros coordenadores/roteadores (evidência local):");

@@ -6,7 +6,7 @@ import { pruneGeminiStates } from "../state/gemini-state.js";
 import { computerUseBlockReason } from "../permissions/computer-use.js";
 import { repoRoot } from "../git.js";
 import { acceptTask, applyTask, cancelRun, classifyGeminiChain, readableTasks, refreshInterrupted } from "../orchestration/control.js";
-import { delegate, EXIT } from "../orchestration/delegate.js";
+import { delegate, EXIT, nextSteps } from "../orchestration/delegate.js";
 import { writeHandoff } from "../orchestration/handoff.js";
 import { formatCatalog, loadCatalog, type Capability } from "../adapters/catalog.js";
 import { deriveTags, formatRecommendation, liveAvailability, recommend, type Risk } from "../orchestration/router.js";
@@ -19,7 +19,7 @@ import type { DelegationRequest, TaskKind } from "../state/types.js";
 import { packageRoot } from "../paths.js";
 import { activeSlots, releaseOrphanSlot } from "../state/slots.js";
 import { Store } from "../state/store.js";
-import { buildReport, formatReportText, quotaView, setQuota } from "../telemetry/report.js";
+import { buildReport, formatReportText, quotaView, selectionText, setQuota } from "../telemetry/report.js";
 import { loadCliLatest, cliUpdateWarnings } from "../adapters/cli-latest.js";
 import { tierOf, extraUsage } from "../adapters/tiers.js";
 import { doctor, formatDoctor } from "./doctor.js";
@@ -28,7 +28,7 @@ import { applyInit, planInit, previewDiff } from "./init.js";
 import { spawnSync } from "node:child_process";
 import { acquireUpdateCheck, checkForUpdatesInBackground, compareVersions, currentVersion, globalPrefix, installerEnv, installProblem, npmCommand, refreshUpdateCache, releaseUpdateCheck, updateCheckDisabled, updatePlan, UPDATE_REPO } from "../update.js";
 
-const HELP = `duo — Duo Orchestrator by Fusic: ponte local entre Codex e Claude Code (CLIs oficiais, assinatura individual)
+const HELP = `duo — Duo Orchestrator by Fusic: ponte local entre Claude Code, Codex e Gemini (CLIs oficiais, assinatura individual)
 
 Uso:
   duo doctor [--json]                         diagnóstico sem inferência
@@ -43,15 +43,19 @@ Uso:
   duo recommend --kind implement|review|test|investigate|asset [--needs image_generation] [--paths a,b]
                 [--risk low|medium|high] [--brain claude|codex] [--brain-model <id>] [--json]
                                               melhor modelo disponível para a subtarefa (evidência, sem preferência de marca)
-  duo status [--run-id <id>] [--json]
+  duo status [--run-id <id>] [--json]         runs, executores ativos e o próximo comando de cada task
   duo report [--run-id <id>] [--json]         métricas determinísticas
-  duo cancel --run-id <id>
+  duo cancel --run-id <id>                    encerra o executor e marca o run como cancelado
   duo apply --task-id <id> [--ack-drift]      integra patch de task em worktree (--ack-drift: aplica mesmo com aviso da conferência pós-tarefa)
   duo accept --task-id <id> [--reject] [--note <texto>]
+                                              registra a sua decisão sobre o resultado
   duo handoff --to claude|codex [--run-id <id>] [--next <texto>]
-  duo quota refresh
+                                              passa o contexto do run para o outro cérebro
+  duo gemini-state prune [--older-than <dias>]
+                                              apaga estados privados antigos do gemini (0 apaga já)
+  duo quota refresh                           consulta a cota de novo
   duo quota show
-  duo quota set --provider claude|codex [--used-percent N] [--resets-at ISO8601] [--note <texto>]
+  duo quota set --provider claude|codex|gemini [--used-percent N] [--resets-at ISO8601] [--note <texto>]
   duo update [--apply]                        procura nova versão (release pública, sem credenciais); --apply instala
 
 Aviso automático de nova versão: no máximo 1 consulta por dia, em segundo plano. Desligar: DUO_NO_UPDATE_CHECK=1.
@@ -67,6 +71,11 @@ function brainProvider(v: string | undefined, flag: string): BrainProvider {
   if (v !== "claude" && v !== "codex") throw new Error(`${flag} deve ser claude ou codex`);
   return v;
 }
+
+const elapsed = (since: string): string => {
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(since)) / 1000));
+  return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min` : `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+};
 
 const runNotFound = (runId: string): string => `run não encontrado: ${runId} (veja os ids com duo status)`;
 
@@ -290,7 +299,7 @@ async function main(argv: string[]): Promise<number> {
         cancelled: r.cancelled,
         invocations: r.invocations,
         nextStep: r.nextStep,
-        tasks: tasks.map((t) => ({ taskId: t.taskId, executor: t.executor, kind: t.kind, state: t.state, outcome: t.outcome, updatedAt: t.updatedAt, ...(t.blockedReason ? { blockedReason: t.blockedReason } : {}), ...(t.selection ? { selection: t.selection } : {}) })),
+        tasks: tasks.map((t) => ({ taskId: t.taskId, next: tasks.some((o) => o.selection?.attemptOf === t.taskId) ? [] : nextSteps(t), executor: t.executor, kind: t.kind, state: t.state, outcome: t.outcome, updatedAt: t.updatedAt, ...(t.blockedReason ? { blockedReason: t.blockedReason } : {}), ...(t.selection ? { selection: t.selection } : {}) })),
         ...(unreadable.size ? { unreadable: [...unreadable] } : {}),
       }; });
       const slots = activeSlots(store.projectRoot);
@@ -298,12 +307,12 @@ async function main(argv: string[]): Promise<number> {
       else {
         for (const slot of slots) {
           const executor = store.findTask(slot.taskId)?.executor ?? "?";
-          print(`executor ativo: ${slot.taskId} ${executor}/${slot.kind} ${slot.isolation} pid ${slot.pid} desde ${slot.startedAt}`);
+          print(`executor ativo: ${slot.taskId} ${executor}/${slot.kind} ${slot.isolation} pid ${slot.pid} há ${elapsed(slot.startedAt)}`);
         }
         if (!data.length) print("nenhum run registrado neste projeto");
         for (const r of data) {
           print(`${r.runId} cérebro=${r.brain} política=${r.policy} invocações=${r.invocations}${r.cancelled ? " CANCELADO" : ""}`);
-          for (const t of r.tasks) print(`  ${t.taskId} ${t.executor}/${t.kind} ${t.state}${t.outcome ? ` — ${t.outcome.slice(0, 160)}` : ""}${t.selection ? `\n    seleção: ${JSON.stringify(t.selection)}` : ""}`);
+          for (const t of r.tasks) print(`  ${t.taskId} ${t.executor}/${t.kind} ${t.state}${t.outcome ? ` — ${t.outcome.slice(0, 160)}` : ""}${t.selection ? `\n    ${selectionText(t.selection)}` : ""}${t.next[0] ? `\n    próximo: ${t.next[0]}` : ""}`);
           for (const u of r.unreadable ?? []) print(`  registro ilegível: ${u}`);
         }
         for (const i of interrupted) print(`interrupção detectada: ${i.taskId}${i.orphanChild ? ` (executor órfão pid ${i.orphanChild})` : ""}`);

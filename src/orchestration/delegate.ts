@@ -1631,12 +1631,15 @@ async function execute(ctx: ExecCtx): Promise<DelegateOutcome> {
     const abort = new AbortController(), watch = watchCancel(abort);
     const files = verification.filesChangedActual, hashes = () => files.map((rel) => hashPath(join(execCwd, rel)));
     try {
-      const before = hashes(), dirty = new Set(dirtyPaths(execCwd));
+      const before = hashes(), state = captureState(execCwd, []);
       verification.acceptance = await runAcceptance(task.acceptanceCommands, cfg, execCwd, childEnv(env, { DUO_DEPTH: "1" }).env,
         ctx.signal ? AbortSignal.any([ctx.signal, abort.signal]) : abort.signal);
       const after = hashes(), altered = files.filter((_, i) => before[i] !== after[i]);
       if (altered.length) verification.acceptanceChanged = altered;
-      const extra = dirtyPaths(execCwd).filter((rel) => !dirty.has(rel) && !files.includes(rel) && !rel.startsWith(".duo/"));
+      const extra = diffStates(execCwd, state, []).changed.filter((rel) => !files.includes(rel) && !rel.startsWith(".duo/"));
+      const denied = extra.filter((rel) => isDenied(rel, cfg.scope.deny));
+      verification.deniedTouched.push(...denied);
+      violations.push(...denied);
       if (extra.length) task.limitations.push(`o aceite criou ou alterou arquivos que não estão no patch: ${extra.slice(0, 5).join(", ")}${extra.length > 5 ? ` e mais ${extra.length - 5}` : ""}`);
     } catch (error) {
       return block((error as Error).message);
@@ -1898,18 +1901,25 @@ function decide(
   return ["succeeded", task.needs.includes("computer_use") ? "computer use concluído e auditado" : task.worktree ? `concluído e verificado no worktree; integre com duo apply --task-id ${task.taskId}` : "concluído e verificado"];
 }
 
-export function summarize(task: Task): Record<string, unknown> {
+/** O que fazer agora com a task, do mais urgente ao menos. */
+export function nextSteps(task: Task): string[] {
   const v = task.verification;
   const next: string[] = [];
   if (task.state === "succeeded" && task.worktree && !task.applied && !task.needs.includes("computer_use")) next.push(`duo apply --task-id ${task.taskId}`);
-  if (task.state === "succeeded" && v?.diffPath) next.push(`revisar o diff: ${v.diffPath}`);
+  if (task.state === "succeeded" && v?.diffPath && !task.applied && !task.accepted) next.push(`revisar o diff: ${v.diffPath}`);
   if (task.state === "blocked" && (!task.needs.includes("computer_use") || task.blockedReason)) next.push(task.blockedReason
     ? appApprovalInstruction(task.blockedReason.app, task.taskId)
     : `corrigir a causa e retomar: duo delegate --resume ${task.taskId}`);
   if (task.state === "blocked" && task.needs.includes("computer_use") && task.invocations === 0 && !task.native.sessionId) {
     next.push(`reenviar o pedido original com runId ${task.runId} após corrigir o bloqueio`);
   }
-  if (task.state === "succeeded" || task.state === "failed") next.push(`registrar decisão: duo accept --task-id ${task.taskId} [--reject] --note "..."`);
+  if ((task.state === "succeeded" || task.state === "failed") && !task.accepted) next.push(`registrar decisão: duo accept --task-id ${task.taskId} [--reject] --note "..."`);
+  return next;
+}
+
+export function summarize(task: Task): Record<string, unknown> {
+  const v = task.verification;
+  const next = nextSteps(task);
   return {
     taskId: task.taskId,
     runId: task.runId,
