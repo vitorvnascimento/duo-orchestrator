@@ -137,9 +137,12 @@ export function listFiles(cwd: string, paths: string[]): string[] {
 }
 
 /** Caminhos com alteração no working tree (inclui não rastreados). */
-export function dirtyPaths(cwd: string): string[] {
+/** `strict`: nome fora de UTF-8 lança. Decodificado, ele não acha o arquivo no disco nem no índice, e a mudança sumiria. */
+export function dirtyPaths(cwd: string, strict = false): string[] {
   const r = git(cwd, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
   if (!r.ok) return emptyOutsideRepo(cwd, "status", r);
+  const names = strict ? zNames(r) : null;
+  if (names && "bad" in names) throw new Error(`nome de arquivo alterado que não é UTF-8 válido, impossível de conferir: ${names.bad}`);
   const out: string[] = [];
   const parts = r.stdout.split("\0");
   for (let i = 0; i < parts.length; i++) {
@@ -243,11 +246,7 @@ export function captureState(root: string, scopeRels: string[]): TreeState {
   const hashes: Record<string, string | null> = {};
   // shortcut: vê repositório aninhado que aparece ou troca de commit, não o que muda dentro dele (o git() ignora o conteúdo
   // para não rodar os filtros dele); comparar os arquivos sem o Git se delegar em projeto com submódulo pesar.
-  const dirty = dirtyPaths(root);
-  // Nome fora de UTF-8 chega trocado por U+FFFD: não acha o arquivo no disco nem no índice, e a mudança sumiria.
-  const garbled = dirty.find((k) => k.includes("\uFFFD"));
-  if (garbled) throw new Error(`nome de arquivo alterado que não é UTF-8 válido, impossível de conferir: ${garbled}`);
-  for (const k of new Set([...scopeFiles, ...dirty])) hashes[k] = stateHash(join(root, k));
+  for (const k of new Set([...scopeFiles, ...dirtyPaths(root, true)])) hashes[k] = stateHash(join(root, k));
   const absent = Object.keys(hashes).filter((k) => hashes[k] === null), links = gitlinks(root, absent);
   for (const k of absent) if (k.endsWith("/") || links.has(k)) hashes[k] = `repo:${links.get(k) ?? ""}:${nestedHead(join(root, k))}`;
   return { head: headCommit(root), hashes, scopeFiles };
@@ -277,7 +276,7 @@ export function diffStates(root: string, before: TreeState, scopeRels: string[])
 function hashPathIfClean(root: string, rel: string, before: TreeState): string | null {
   if (!before.head) return null;
   // ls-tree, não cat-file: o commit de um submódulo não existe neste repositório e pareceria ausente.
-  const r = git(root, ["ls-tree", "-z", "--full-tree", before.head, "--", rel]);
+  const r = git(root, ["ls-tree", "-z", "--full-tree", before.head, "--", `:(literal)${rel}`]);
   if (!r.ok) throw new Error(`não foi possível ler ${rel} no commit de base: ${(r.error ?? r.stderr).trim().slice(0, 200)}`);
   return r.stdout ? "clean-at-head" : null;
 }

@@ -319,6 +319,16 @@ describe("estado do git", () => {
     execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: s.root, input: entry, stdio: ["pipe", "pipe", "pipe"] });
     assert.throws(() => captureState(s.root, ["src"]), /não é UTF-8/);
   });
+  it("nome com � legítimo é aceito, e nome com dois-pontos no início não vira pathspec", { skip: !POSIX && "nomes inválidos no Windows" }, () => {
+    s = makeSandbox();
+    writeFileSync(join(s.root, ":exemplo"), "x");
+    execFileSync("git", ["add", "--", "./:exemplo"], { cwd: s.root, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"], { cwd: s.root, stdio: "pipe" });
+    writeFileSync(join(s.root, "x\uFFFD.md"), "x");
+    const before = captureState(s.root, ["src"]);
+    rmSync(join(s.root, ":exemplo"));
+    assert.deepEqual(diffStates(s.root, before, ["src"]).deleted, [":exemplo"]);
+  });
   it("submódulo removido dentro do escopo reprova", async () => {
     s = makeSandbox();
     const g = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: s.root, stdio: "pipe" });
