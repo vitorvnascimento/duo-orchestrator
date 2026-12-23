@@ -1,0 +1,21 @@
+{
+  "total": 0,
+  "max": 3,
+  "results": [
+    {
+      "id": "Q9",
+      "points": 3,
+      "title": "Suíte offline completa",
+      "checks": [
+        {
+          "name": "npm test: todos passam, nenhuma falha",
+          "ok": false,
+          "evidence": "..\n    # Subtest: a task unreadable during the cancel loop but readable afterwards is still reported as not cancelled\n    ok 25 - a task unreadable during the cancel loop but readable afterwards is still reported as not cancelled\n      ---\n      duration_ms: 3718.310583\n      type: 'test'\n      ...\n"
+        }
+      ],
+      "ok": false,
+      "score": 0,
+      "seconds": 1200
+    }
+  ]
+}

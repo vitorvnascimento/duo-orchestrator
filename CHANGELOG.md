@@ -2,7 +2,7 @@
 
 **English** · [Português](#português)
 
-## 0.7.6 — unreleased
+## 0.7.6 — 2026-12-22
 
 ### English
 
@@ -20,6 +20,7 @@ Fixes from a full code review (Claude and Codex, independently). Each one has a 
 - CLI output: `duo status` shows the chosen model in words, how long an executor has been running and the next command for each task; `duo doctor` opens with one line about the executors and hides the computer-use block while it is off. JSON output keeps its fields (`status --json` gains `next`).
 - Mod `codex-ativos` 0.1.2: labels in Portuguese.
 - `agy` 1.6.2 is verified on macOS (Gemini battery on 2026-12-22, wait probe 30,134 ms). On Windows it stays refused until the battery passes there.
+- Release gate (2026-12-22, macOS), with Claude Code 2.1.356, Codex CLI 0.179.0 and `agy` 1.6.2: offline suite 1593 tests, 0 fail; real E2E 17/17 (three parallel parts, `--disable-all-claude-brain-hooks`); Gemini battery 23/23 (in parts, P-browser with `gemini-4-neon-high`); quality 100/100, run in parts (on a heavily loaded Mac the offline suite first hit the 20-minute time guard twice, then failed twice: once on a single test whose name was not kept, once on four process tests with limits of 130 to 300 ms; the guard is now 40 minutes, those tests have room for a slow machine, and the suite passed. Only tests changed after the real E2E and Gemini runs). Evidence: `docs/evidencias/gate-0.7.6/`. Windows was not retested for this version.
 
 ### Português
 
@@ -37,6 +38,7 @@ Correções de uma revisão completa do código (Claude e Codex, de forma indepe
 - Saída do CLI: `duo status` mostra o modelo escolhido em palavras, há quanto tempo um executor roda e o próximo comando de cada task; `duo doctor` abre com uma linha sobre os executores e esconde o bloco de computer use quando está desligado. O JSON mantém os campos (`status --json` ganha `next`).
 - Mod `codex-ativos` 0.1.2: rótulos em português.
 - O `agy` 1.6.2 está verificado no macOS (bateria do Gemini em 22/12/2026, sonda de espera 30.134 ms). No Windows ele segue recusado até a bateria passar lá.
+- Gate de release (22/12/2026, macOS), com Claude Code 2.1.356, Codex CLI 0.179.0 e `agy` 1.6.2: suíte offline com 1593 testes, 0 falhas; E2E real 17/17 (três partes paralelas, `--disable-all-claude-brain-hooks`); bateria do Gemini 23/23 (em partes, P-browser com o `gemini-4-neon-high`); qualidade 100/100, em partes (com o Mac muito carregado, a suíte offline primeiro estourou duas vezes o limite de 20 minutos e depois falhou duas vezes: uma num único teste cujo nome não foi guardado, outra em quatro testes de processo com prazos de 130 a 300 ms; o limite passou para 40 minutos, esses testes ganharam folga para máquina lenta e a suíte passou. Só testes mudaram depois do E2E real e da bateria do Gemini). Evidência: `docs/evidencias/gate-0.7.6/`. O Windows não foi retestado nesta versão.
 
 ## 0.7.5 — 2026-12-21
 

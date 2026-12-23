@@ -16,7 +16,7 @@ Claude Code, Codex y Gemini trabajan en la misma tarea, y cada parte va al model
 
 | Última versión | Licencia | Funciona en | Dependencias en ejecución |
 | --- | --- | --- | --- |
-| [v0.7.5](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.5) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
+| [v0.7.6](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.6) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
 
 ## Qué hace
 
@@ -115,7 +115,7 @@ Para actualizar, vuelve a ejecutar `git pull`, `npm ci --include=optional`, `npm
 **Opción 2: paquete de la release** (sin compilar)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.5/duo-orchestrator-0.7.5.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.6/duo-orchestrator-0.7.6.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ Los pasos van en orden, dentro de un proyecto que sea un repositorio Git.
 
 ## Probado
 
-La v0.7.5 se probó en macOS el 21/12/2026 con Claude Code 2.1.354, Codex CLI 0.179.0 y `agy` 1.6.1. En Windows, la suite sin conexión se ejecutó el 22/12/2026 con el mismo código del producto y las mismas versiones de las CLI; las comprobaciones de Gemini se ejecutaron allí por última vez con la v0.7.4.
+La v0.7.6 se probó en macOS el 22/12/2026 con Claude Code 2.1.356, Codex CLI 0.179.0 y `agy` 1.6.2. La última prueba en Windows fue la de la v0.7.5, y allí `agy` 1.6.2 se rechaza hasta que pasen sus comprobaciones.
 
-- macOS: 1547 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini en `agy` 1.6.1 contando dos repeticiones del mismo día y una nota de calidad de 100/100. Opus 5.6 y Sonnet 5.6 se confirmaron como ejecutores.
-- Windows: 1492 pruebas sin conexión con 0 fallos (188 omitidas). Con la v0.7.4, el 20/12/2026: 35 de 35 comprobaciones de Gemini en `agy` 1.6.1.
+- macOS: 1593 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini en `agy` 1.6.2 y una nota de calidad de 100/100.
+- Windows (v0.7.5, 22/12/2026): 1492 pruebas sin conexión con 0 fallos (188 omitidas). Con la v0.7.4, el 20/12/2026: 35 de 35 comprobaciones de Gemini en `agy` 1.6.1.
 
 La evidencia está en [docs/evidencias/](docs/evidencias/) y el historial en [CHANGELOG.md](CHANGELOG.md).
 

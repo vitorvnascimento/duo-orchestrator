@@ -1,0 +1,21 @@
+{
+  "total": 0,
+  "max": 3,
+  "results": [
+    {
+      "id": "Q9",
+      "points": 3,
+      "title": "Suíte offline completa",
+      "checks": [
+        {
+          "name": "npm test: todos passam, nenhuma falha",
+          "ok": false,
+          "evidence": "1588/1593 (falhas: 4, todo: 1, todo falhando: 0, pulados: 0, cancelados: 0) — runProcess: callback que lança durante grace preserva timeout/cancelamento/limite | runProcess: saída normal não espera para sempre por pipes herdados de fora do grupo | runProcess: timeout não espera para sempre por pipes herdados de fora do grupo | timeout com o evento de saída atrasado na fila: líder que saiu sozinho não conta como interrompido | encerramento de grupos POSIX"
+        }
+      ],
+      "ok": false,
+      "score": 0,
+      "seconds": 1508
+    }
+  ]
+}

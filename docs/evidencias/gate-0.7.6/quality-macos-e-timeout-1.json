@@ -1,0 +1,21 @@
+{
+  "total": 0,
+  "max": 3,
+  "results": [
+    {
+      "id": "Q9",
+      "points": 3,
+      "title": "Suíte offline completa",
+      "checks": [
+        {
+          "name": "npm test: todos passam, nenhuma falha",
+          "ok": false,
+          "evidence": " no folder a link target crosses became a link in the checkout\n      ---\n      duration_ms: 2388.140833\n      type: 'test'\n      ...\n    # Subtest: chain state is removed after apply\n    ok 39 - chain state is removed after apply\n      ---\n      duration_ms: 2354.159792\n      type: 'test'\n      ...\n"
+        }
+      ],
+      "ok": false,
+      "score": 0,
+      "seconds": 1200
+    }
+  ]
+}
