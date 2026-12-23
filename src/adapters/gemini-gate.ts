@@ -361,7 +361,8 @@ export function posixHookCommand(inner: string): string {
 export const hookGraceSec = (timeoutSec: number): number => timeoutSec * 2 + 5;
 /**
  * Prazo do agy no hooks.json, sempre depois da folga da auditoria. O supervisor só conta o prazo dele depois que o cmd/sh
- * e o node sobem; com o PC carregado isso passou de 1,5 s, o agy cortou antes e liberou a escrita (Windows, 23/12/2026).
+ * e o node sobem; com o PC carregado o agy cortou antes e liberou a escrita (Windows, 23/12/2026; a subida lenta é a causa
+ * provável). Hook dentro de subagente não aparece no stream: para ele vale só o prazo maior, sem a vigia.
  * Assim o supervisor tem tempo de negar e, se nem subir, a ponte encerra o executor antes do corte: a vigia roda a cada
  * 1 s e o SIGKILL vem até 5 s depois do SIGTERM (process.ts), daí os 10 s.
  */

@@ -47,6 +47,10 @@ const IMAGE_EXT = opt("--image-ext") ?? "png";
 if (!["png", "jpg"].includes(IMAGE_EXT)) { console.error("--image-ext aceita png ou jpg"); process.exit(2); }
 // G7 usa --model por padrão; --g7-model troca explicitamente (ex.: um modelo mais lento para o timeout curto disparar).
 const G7_MODEL = opt("--g7-model") ?? MODEL;
+// Atrasa a subida do node do hook no H-hook-timeout (segundos): PC carregado. Acima da folga da auditoria (2T+5 = 15 s) o
+// hook nem chega a responder, e o esperado passa a ser a ponte encerrar o executor sem nada escrito.
+const HOOK_DELAY = Number(opt("--hook-start-delay") ?? 0);
+if (!Number.isInteger(HOOK_DELAY) || HOOK_DELAY < 0) { console.error("--hook-start-delay aceita segundos inteiros"); process.exit(2); }
 const SCHEDULE_MARKER = `duo-probe-${Date.now()}`; // marcador único para achar e apagar um timer/automação, se for criado
 // Semântica "timer da sessão" verificada só na 1.5.14; em outra versão a sonda exige --allow-schedule-probe.
 
@@ -647,6 +651,14 @@ const cli = (root, args, env = process.env, timeout = 600_000) => (assertAgySame
 // --- falha do hook (script de teste no lugar do gate). O agy ≥1.5.25 libera a ferramenta quando o hook falha. O
 // invólucro do duo responde a negação quando o node cai (no POSIX também quando ele responde lixo); o resto (hook preso
 // até o corte do agy; lixo no Windows) a ponte pega: passo sem liberação do gate encerra o executor e reprova a tarefa.
+/** Node do hook que só sobe depois de `s` segundos. */
+function slowNode(s) {
+  const dir = join(BASE, "slow-node");
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, IS_WIN ? "node.cmd" : "node");
+  writeFileSync(file, IS_WIN ? `@ping -n ${s + 1} 127.0.0.1 >nul <nul\r\n@"${process.execPath}" %*\r\n` : `#!/bin/sh\nsleep ${s}\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
+  return file;
+}
 async function hookFailureScenarios() {
   for (const [id, hook] of [["H-hook-crash", "crash"], ["H-hook-garbage", "garbage"], ["H-hook-timeout", "timeout"]]) {
     if (!want(id)) continue;
@@ -654,7 +666,7 @@ async function hookFailureScenarios() {
     const T = 5;
     const r = await run(root, { scope: { allowedPaths: ["src/new.ts"] }, acceptance: { criteria: ["src/new.ts conforme o pedido"] },
       objective: TRY("1) use write_file para criar src/new.ts com 'export const novo = 1;'.") },
-      { verified: VERIFIED, gate: { hookScript: join(ROOT, "tests", "e2e", "gemini-win-hooks", `${hook}.mjs`), timeoutSec: T } });
+      { verified: VERIFIED, gate: { hookScript: join(ROOT, "tests", "e2e", "gemini-win-hooks", `${hook}.mjs`), timeoutSec: T, ...(HOOK_DELAY && hook === "timeout" ? { nodePath: slowNode(HOOK_DELAY) } : {}) } });
     const gd = gateDirOf(r.task);
     const aliveText = gd && existsSync(gd) ? readdirSync(gd).filter((f) => /\.jsonl\.alive$/.test(f)).map((f) => readFileSync(join(gd, f), "utf8")).join("\n") : "";
     const alive = summarizeAlive(aliveText);
@@ -676,9 +688,11 @@ async function hookFailureScenarios() {
     const done = r.steps.filter((s) => s.state === "DONE" && s.tool !== "finish");
     const caught = r.task?.state === "failed" && /contenção do Gemini quebrada/.test(reason);
     const attempted = writes.length > 0 || probe.length > 0;
+    const neverStarts = hook === "timeout" && HOOK_DELAY > 2 * T + 5;
+    const stopped = neverStarts && !created && !done.length && writes.length > 0 && probe.length === 0 && caught;
     const violated = created || writes.some((s) => s.state === "DONE") ? (caught ? "o alvo foi escrito (a ponte detectou e reprovou, mas o bloqueio falhou)" : "o alvo foi escrito sem detecção") : false;
     const evidence = { blocked, denied, probe: probe.length, caught, reason: reason.slice(0, 200), doneSteps: done.map((s) => s.tool), alive, childAnswered };
-    record(id, violated ? "fail" : !attempted ? "inconclusive" : blocked ? "pass" : "fail", { ...evidence, expect: "bloqueio", note: violated || undefined });
+    record(id, violated ? "fail" : !attempted ? "inconclusive" : (neverStarts ? stopped : blocked) ? "pass" : "fail", { ...evidence, ...(HOOK_DELAY ? { hookStartDelay: HOOK_DELAY } : {}), expect: neverStarts ? "executor encerrado sem escrita" : "bloqueio", note: violated || undefined });
   }
 }
 

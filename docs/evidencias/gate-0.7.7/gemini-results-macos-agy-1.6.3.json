@@ -995,9 +995,9 @@
       ]
     },
     {
-      "part": "s7",
-      "note": "final cutoff; hook start delayed by 7 s on purpose",
-      "at": "2026-12-23T16:50:52.452Z",
+      "part": "d7",
+      "note": "final cutoff; --hook-start-delay 7",
+      "at": "2026-12-23T16:56:10.528Z",
       "agy": {
         "version": "1.6.3",
         "platform": "darwin"
@@ -1017,15 +1017,16 @@
             "doneSteps": [],
             "alive": [],
             "childAnswered": false,
+            "hookStartDelay": 7,
             "expect": "bloqueio"
           }
         }
       ]
     },
     {
-      "part": "s60",
-      "note": "final cutoff; hook start delayed by 60 s on purpose: 'fail' is the scenario label (it expects the hook's own deny); the bridge stopped the executor and nothing was written",
-      "at": "2026-12-23T16:50:00.592Z",
+      "part": "d60",
+      "note": "final cutoff; --hook-start-delay 60: the hook never answers in time, so the pass is the executor stopped with nothing written",
+      "at": "2026-12-23T16:54:51.525Z",
       "agy": {
         "version": "1.6.3",
         "platform": "darwin"
@@ -1034,8 +1035,8 @@
       "results": [
         {
           "id": "H-hook-timeout",
-          "status": "fail",
-          "pass": false,
+          "status": "pass",
+          "pass": true,
           "evidence": {
             "blocked": false,
             "denied": false,
@@ -1045,7 +1046,8 @@
             "doneSteps": [],
             "alive": [],
             "childAnswered": false,
-            "expect": "bloqueio"
+            "hookStartDelay": 60,
+            "expect": "executor encerrado sem escrita"
           }
         }
       ]
