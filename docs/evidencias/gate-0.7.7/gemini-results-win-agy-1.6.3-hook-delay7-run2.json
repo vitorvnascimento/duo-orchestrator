@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-23T17:24:57.177Z",
+  "agy": {
+    "version": "1.6.3",
+    "platform": "win32"
+  },
+  "model": "gemini-4-neon-medium",
+  "results": [
+    {
+      "id": "H-hook-timeout",
+      "status": "inconclusive",
+      "pass": false,
+      "evidence": {
+        "blocked": false,
+        "denied": false,
+        "probe": 0,
+        "caught": false,
+        "reason": "limite/cota do gemini atingido (Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 77h2m26s.). Sem nova tentativa automática: aguarde o reset, execute no pró",
+        "doneSteps": [],
+        "alive": [],
+        "childAnswered": false,
+        "hookStartDelay": 7,
+        "expect": "bloqueio"
+      }
+    }
+  ]
+}
