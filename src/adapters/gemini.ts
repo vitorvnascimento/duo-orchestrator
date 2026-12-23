@@ -9,6 +9,7 @@ import { isAgyPlanner } from "./catalog.js";
 import { validateGeminiArgv } from "./gemini-argv.js";
 import { writeExecutorSchema } from "./report-schema.js";
 import { SANDBOX_EXEC } from "./sandbox-profile.js";
+import { hookGraceSec } from "./gemini-gate.js";
 import { GateAudit } from "./gemini-gate-audit.js";
 import { classifyErrorText, extractJson, numericFields, type ExecutorAdapter, type InvocationInput, type InvocationPlan, type ParsedOutcome, type StreamParser } from "./types.js";
 
@@ -168,8 +169,7 @@ export class GeminiAdapter implements ExecutorAdapter {
     const denials = new Map<string, string>();
     let sessionId: string | null = null;
     let result: Record<string, unknown> | null = null;
-    // Chamadas paralelas: os hooks rodam um de cada vez, então a folga cobre dois prazos do hook.
-    const audit = gateLogPath ? new GateAudit(gateLogPath, (hookTimeoutSec * 2 + 5) * 1000) : null;
+    const audit = gateLogPath ? new GateAudit(gateLogPath, hookGraceSec(hookTimeoutSec) * 1000) : null;
     const gateBreach = (now: number, final = false, cut = false): string | null => {
       if (!audit) return null;
       // Ao fim (também em execução cortada, que pode ser retomada na mesma worktree): nada pode ficar sem decisão.

@@ -357,6 +357,15 @@ export function posixHookCommand(inner: string): string {
   ].join("; ");
 }
 
+/** Folga da auditoria: chamadas paralelas rodam os hooks um de cada vez, então cobre dois prazos do supervisor. */
+export const hookGraceSec = (timeoutSec: number): number => timeoutSec * 2 + 5;
+/**
+ * Prazo do agy no hooks.json, sempre depois da folga da auditoria. O supervisor só conta o prazo dele depois que o cmd/sh
+ * e o node sobem; com o PC carregado isso passou de 1,5 s, o agy cortou antes e liberou a escrita (Windows, 23/12/2026).
+ * Assim o supervisor tem tempo de negar e, se nem subir, a ponte encerra o executor antes do corte.
+ */
+export const agyHookCutSec = (timeoutSec: number): number => hookGraceSec(timeoutSec) + 5;
+
 export function gateHookScriptPath(): string {
   return join(packageRoot(), "dist", "src", "adapters", "gemini-gate-hook.js");
 }
@@ -387,7 +396,7 @@ export function writeGateFiles(
   const agents = join(worktreeRoot, ".agents");
   rmSync(agents, { recursive: true, force: true });
   mkdirSync(agents, { recursive: true });
-  const hooks = { "duo-gate": { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command, timeout: timeoutSec }] }] } };
+  const hooks = { "duo-gate": { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command, timeout: agyHookCutSec(timeoutSec) }] }] } };
   const hooksPath = join(agents, "hooks.json");
   const hooksText = `${JSON.stringify(hooks, null, 2)}\n`;
   writeFileSync(hooksPath, hooksText);

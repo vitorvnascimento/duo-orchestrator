@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { packageRoot } from "../src/paths.js";
-import { canonicalPath, decideToolCall, gateHookScriptPath, HOOK_FALLBACK_DENY, posixHookCommand, resolveGeminiTargets, writeGateFiles, type GateAllowlist } from "../src/adapters/gemini-gate.js";
+import { canonicalPath, decideToolCall, gateHookScriptPath, HOOK_FALLBACK_DENY, hookGraceSec, posixHookCommand, resolveGeminiTargets, writeGateFiles, type GateAllowlist } from "../src/adapters/gemini-gate.js";
 import { requiresSymlink } from "./helpers.js";
 
 const WINDOWS_HOST = process.platform === "win32";
@@ -312,6 +312,27 @@ describe("arquivos do hook", () => {
       assert.match(out, expected, name);
       assert.ok(["allow", "deny"].includes((JSON.parse(out) as { decision: string }).decision), `${name}: exactly one JSON decision`);
     }
+  });
+
+  it("agy's own cutoff leaves room for a hook that starts late, and comes after the bridge's audit window", () => {
+    const wt = tmp("duo-gate-wt-");
+    const home = tmp("duo-gate-home-");
+    const hang = join(tmp("duo-gate-fake-hooks-"), "hang.mjs");
+    writeFileSync(hang, "setTimeout(() => {}, 60000);\n");
+    const allow: GateAllowlist = { worktreeRoot: wt, write: [], deny: DENY, readOnly: true };
+    const hookOf = (timeoutSec?: number) => {
+      const files = writeGateFiles(wt, home, allow, { nodePath: process.execPath, hookScript: hang, ...(timeoutSec ? { timeoutSec } : {}) });
+      return (JSON.parse(files.hooksText) as Record<string, { PreToolUse: { hooks: { command: string; timeout: number }[] }[] }>)["duo-gate"]!.PreToolUse[0]!.hooks[0]!;
+    };
+    // The watchdog polls every second: with the cutoff 5 s later, a hook that never starts ends in a killed executor.
+    for (const t of [2, 5, 10]) assert.ok(hookOf(t).timeout >= hookGraceSec(t) + 5, String(t));
+    assert.equal(hookOf().timeout, 30);
+    // Windows, 2026-12-23: cmd + node took longer than the old 1.5 s margin, agy cut first and released the write.
+    if (process.platform === "win32") return;
+    const { command, timeout } = hookOf(2);
+    const r = spawnSync("sh", ["-c", `sleep 3; ${command}`], { input: "{}", encoding: "utf8", timeout: timeout * 1000 });
+    assert.equal(r.status, 0, String(r.error ?? r.stderr));
+    assert.match(r.stdout, /"decision":"deny".*prazo do hook esgotado/);
   });
 
   it("the decider is always pinned by the hook line; an inherited or relative DUO_GATE_WORKER is ignored", () => {

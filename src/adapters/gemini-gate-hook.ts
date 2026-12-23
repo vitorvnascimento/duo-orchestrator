@@ -16,7 +16,7 @@ const timeoutSec = Number(process.argv[4] ?? process.env.DUO_GATE_TIMEOUT ?? 10)
 const bundled = join(dirname(fileURLToPath(import.meta.url)), "gemini-gate-worker.js");
 const given = process.argv[5] ?? process.env.DUO_GATE_WORKER ?? "";
 const workerPath = given && isAbsolute(given) ? given : bundled;
-// Antes do corte do agy (o prazo do hooks.json), com folga para escrever a resposta.
+// Prazo contado a partir da subida deste processo; o corte do agy (agyHookCutSec) vem bem depois.
 const limitMs = Math.max(1000, (Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : 10) * 1000 - 1500);
 const MAX_IN = 64 * 1024 * 1024;
 const MAX_OUT = 64 * 1024;
