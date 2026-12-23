@@ -10,6 +10,7 @@ Claude Code 2.1.354, Codex CLI 0.179.0, `agy` 1.6.1. Paths are sanitized (`/User
 | `gemini-results-macos-retest-g1-g5.json` | G1 + G5 in a short window: pass; 3 changed files under `~/.gemini/codenotch-bridge` ignored (another app's data folder) |
 | `gemini-results-macos-combined.json` | full run with those two retests: 23/23 (input of Q8) |
 | `quality-macos-a.json` to `quality-macos-e.json` | quality test, 100/100 in parts: a = Q1-Q5 (40/40), b = Q6, Q7, Q11, Q12 (28/28), c = Q13-Q15 (18/18), d = Q8, Q10 (11/11), e = Q9, the offline suite (3/3) |
+| `quality-macos-f.json` | Q10 (hygiene) repeated on 2026-12-22. The Q10 entry in `quality-macos-d.json` ran on an empty folder and read no repository. The repeat read copies of the 31 repositories of this gate: 66 tasks and 31 model catalogs, 3/3 |
 
 ## Windows (after the release)
 

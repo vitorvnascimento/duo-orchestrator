@@ -545,7 +545,8 @@ const CRITERIA = {
       checks: [
         check("nenhum executor sobrevivente", alive.length === 0, alive),
         check("nenhum token/segredo nos artefatos .duo", leaks.length === 0, leaks),
-        check("catálogos sem e-mail/dados de conta", models.every((f) => !/@/.test(readFileSync(f, "utf8"))), models.length),
+        // Amostra vazia não prova nada: com o gate em partes, a base precisa conter os repositórios delas.
+        check("catálogos sem e-mail/dados de conta", models.length > 0 && models.every((f) => !/@/.test(readFileSync(f, "utf8"))), { repos: repos.length, tasks: tasks.length, models: models.length }),
       ],
     };
   },
