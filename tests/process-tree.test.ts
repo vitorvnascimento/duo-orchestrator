@@ -164,7 +164,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
   });
 
   it("timeout com o evento de saída atrasado na fila: líder que saiu sozinho não conta como interrompido", { timeout: 8000 }, async () => {
-    let spawnedAt = Infinity;
+    let spawnedAt = Date.now();
     const result = await runProcess({
       command: process.execPath,
       args: ["-e", "console.log('x'); setTimeout(() => process.exit(0), 40);"],

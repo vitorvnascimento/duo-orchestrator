@@ -139,28 +139,31 @@ it("runProcess: rejeita erro original de callback após close e suprime callback
 });
 
 it("runProcess: a primeira causa vence durante a grace", { skip: IS_WINDOWS }, async () => {
+  // Horários fixos desde o spawn: a causa vem em 2000 ms e as concorrentes (cancelamento em 2250, prazo em 2500) caem
+  // dentro da grace, que vai até 3500. O `node` do filho tem até 2000 ms para abrir.
   await isolated(`
-    for (const cause of ['output', 'cancel', 'timeout']) {
+    await Promise.all(['output', 'cancel', 'timeout'].map(async (cause) => {
       const controller = new AbortController();
+      const causeAt = Date.now() + 2000;
+      let ready = false;
+      if (cause !== 'timeout') setTimeout(() => controller.abort(), cause === 'cancel' ? 2000 : 2250);
       const result = await runProcess({
-        ...options, timeoutMs: cause === 'timeout' ? 1500 : 8000, killGraceMs: 400, maxOutputBytes: 16,
+        ...options, timeoutMs: 2500, killGraceMs: 1500, maxOutputBytes: 16,
         signal: controller.signal,
         args: ['-e',
           "process.on('SIGTERM', () => { process.stdout.write('x'.repeat(100)); }); " +
           "process.stdout.write('ready\\\\n'); " +
           ${JSON.stringify("setInterval(() => {}, 1000);")} +
-          (cause === 'timeout' ? '' : "setTimeout(() => process.stdout.write('x'.repeat(100)), 30);")
+          (cause === 'output' ? "setTimeout(() => process.stdout.write('x'.repeat(100)), " + causeAt + " - Date.now());" : '')
         ],
-        onLine: (line) => {
-          if (line !== 'ready') return;
-          if (cause === 'cancel') controller.abort();
-          if (cause === 'output') setTimeout(() => controller.abort(), 100);
-        },
+        onLine: (line) => { if (line === 'ready') ready = true; },
       });
+      assert.equal(ready, true, 'o filho precisa instalar o trap antes da causa');
+      assert.ok(result.durationMs >= 2900, 'a grace precisa passar do prazo: ' + result.durationMs + ' ms');
       assert.equal(result.outputLimitExceeded, cause === 'output');
       assert.equal(result.cancelled, cause === 'cancel');
       assert.equal(result.timedOut, cause === 'timeout');
-    }
+    }));
   `);
 });
 
