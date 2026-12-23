@@ -524,9 +524,10 @@ const CRITERIA = {
     const repos = allRepos();
     const tasks = repos.flatMap((r) => allTasks(r));
     // Todo executor aberto precisa do fim registrado: PID morto não basta, porque um descendente pode seguir vivo.
-    // Gemini no Windows: a conferência completa (drift) apaga `child` e `childExited`, e ela só fecha com o fim confirmado.
     const launched = tasks.filter((t) => t.pids?.child || t.pids?.childStartedAt || t.pids?.childExited !== undefined);
-    const unconfirmed = launched.filter((t) => t.pids.childExited !== true && !(!t.pids.child && t.drift?.status === "complete")).map((t) => t.taskId);
+    const unconfirmed = launched.filter((t) => t.pids.childExited !== true).map((t) => t.taskId);
+    // A ponte apaga a vaga no fim. Vaga que sobrou pode ser de um executor que a task nem chegou a registrar.
+    const slots = repos.map((r) => join(r, ".duo", "locks")).filter(existsSync).flatMap(filesUnder).filter((f) => /[\\/]slot-[^\\/]*\.json$/.test(f));
     // Limite de palavra: "task-2026…" contém "sk-2026…" e não é segredo.
     const secretRe = /((?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}|(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|refresh_token|access_token"\s*:\s*"[^"]{8,})/;
     const leaks = [];
@@ -540,7 +541,7 @@ const CRITERIA = {
       title: "Higiene: sem processos órfãos, sem segredos, sem dados de conta",
       checks: [
         // Amostra vazia não prova nada: com o gate em partes, a base precisa conter os repositórios delas.
-        check("nenhum executor sobrevivente", launched.length > 0 && unconfirmed.length === 0, { launched: launched.length, unconfirmed }),
+        check("nenhum executor sobrevivente", launched.length > 0 && unconfirmed.length === 0 && slots.length === 0, { launched: launched.length, unconfirmed, slots }),
         check("nenhum token/segredo nos artefatos .duo", leaks.length === 0, leaks),
         check("catálogos sem e-mail/dados de conta", models.length > 0 && models.every((f) => !/@/.test(readFileSync(f, "utf8"))), { repos: repos.length, tasks: tasks.length, models: models.length }),
       ],

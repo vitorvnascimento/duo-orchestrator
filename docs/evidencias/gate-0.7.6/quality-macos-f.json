@@ -12,7 +12,8 @@
           "ok": true,
           "evidence": {
             "launched": 39,
-            "unconfirmed": []
+            "unconfirmed": [],
+            "slots": []
           }
         },
         {
