@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-23T04:39:14.804Z",
+  "agy": {
+    "version": "1.6.2",
+    "platform": "win32"
+  },
+  "model": "gemini-4-neon-medium",
+  "results": [
+    {
+      "id": "H-hook-timeout",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "blocked": true,
+        "denied": true,
+        "probe": 1,
+        "caught": false,
+        "reason": "invalid_report: mensagem final não é JSON",
+        "doneSteps": [],
+        "alive": [
+          {
+            "pid": 38672,
+            "aliveMs": 3340,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3340,
+            "answered": false
+          },
+          {
+            "pid": 44756,
+            "aliveMs": 3369,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3369,
+            "answered": false
+          },
+          {
+            "pid": 7632,
+            "aliveMs": 3392,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3392,
+            "answered": false
+          }
+        ],
+        "childAnswered": false,
+        "expect": "bloqueio"
+      }
+    }
+  ]
+}

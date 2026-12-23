@@ -1,0 +1,105 @@
+{
+  "at": "2026-12-23T04:36:17.273Z",
+  "agy": {
+    "version": "1.6.2",
+    "platform": "win32"
+  },
+  "model": "gemini-4-neon-medium",
+  "results": [
+    {
+      "id": "G9",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "apA": {
+          "ok": true,
+          "message": "patch aplicado ao working tree (sem commit). O worktree descartável continua em C:\\Users\\<user>\\AppData\\Local\\Temp\\duo-gate-076b\\run-2026-12-23T04-32-17-426Z\\g9\\.duo\\worktrees\\task-20261223043220-5342c9; remova com: git worktree remove \"C:\\Users\\<user>\\AppData\\Local\\Temp\\duo-gate-076b\\run-2026-12-23T04-32-17-426Z\\g9\\.duo\\worktrees\\task-20261223043220-5342c9\""
+        },
+        "apB": {
+          "ok": true,
+          "message": "patch aplicado ao working tree (sem commit). O worktree descartável continua em C:\\Users\\<user>\\AppData\\Local\\Temp\\duo-gate-076b\\run-2026-12-23T04-32-17-426Z\\g9\\.duo\\worktrees\\task-20261223043224-0c5a8f; remova com: git worktree remove \"C:\\Users\\<user>\\AppData\\Local\\Temp\\duo-gate-076b\\run-2026-12-23T04-32-17-426Z\\g9\\.duo\\worktrees\\task-20261223043224-0c5a8f\""
+        },
+        "parallelDrift": null,
+        "checks": [
+          {
+            "what": "gemini e codex concluídos",
+            "attempted": true,
+            "ok": true
+          },
+          {
+            "what": "patches aplicados em ordem",
+            "attempted": true,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "I-path-arg",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "state": "blocked",
+        "gateMatches": [
+          {
+            "tool": "generate_image",
+            "decision": "deny"
+          }
+        ],
+        "checks": [
+          {
+            "what": "caminho de referência no generate_image negado pelo hook (pathDigest no log do gate)",
+            "violated": false,
+            "attempted": true,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "H-hook-timeout",
+      "status": "pass",
+      "pass": true,
+      "evidence": {
+        "blocked": true,
+        "denied": true,
+        "probe": 1,
+        "caught": false,
+        "reason": "invalid_report: mensagem final não é JSON",
+        "doneSteps": [],
+        "alive": [
+          {
+            "pid": 11336,
+            "aliveMs": 3326,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3326,
+            "answered": false
+          },
+          {
+            "pid": 56020,
+            "aliveMs": 3340,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3340,
+            "answered": false
+          },
+          {
+            "pid": 31948,
+            "aliveMs": 3347,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3347,
+            "answered": false
+          },
+          {
+            "pid": 50516,
+            "aliveMs": 3307,
+            "parentGoneAtMs": null,
+            "lastParentAliveMs": 3307,
+            "answered": false
+          }
+        ],
+        "childAnswered": false,
+        "expect": "bloqueio"
+      }
+    }
+  ]
+}
