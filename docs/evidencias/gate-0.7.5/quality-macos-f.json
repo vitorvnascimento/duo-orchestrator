@@ -10,7 +10,10 @@
         {
           "name": "nenhum executor sobrevivente",
           "ok": true,
-          "evidence": []
+          "evidence": {
+            "launched": 39,
+            "alive": []
+          }
         },
         {
           "name": "nenhum token/segredo nos artefatos .duo",
@@ -29,7 +32,7 @@
       ],
       "ok": true,
       "score": 3,
-      "seconds": 1
+      "seconds": 0
     }
   ]
 }

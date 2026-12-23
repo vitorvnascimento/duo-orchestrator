@@ -523,7 +523,9 @@ const CRITERIA = {
   async Q10() {
     const repos = allRepos();
     const tasks = repos.flatMap((r) => allTasks(r));
-    const alive = tasks.flatMap((t) => [t.pids?.child].filter(Boolean)).filter((pid) => {
+    // Fim confirmado: a ponte zera `child` e deixa `childExited`. Contar só `child` nunca encontrava executor nenhum.
+    const launched = tasks.filter((t) => t.pids?.child || t.pids?.childExited);
+    const alive = launched.filter((t) => t.pids.child && !t.pids.childExited).map((t) => t.pids.child).filter((pid) => {
       try {
         process.kill(pid, 0);
         return true;
@@ -543,9 +545,9 @@ const CRITERIA = {
       points: POINTS.Q10,
       title: "Higiene: sem processos órfãos, sem segredos, sem dados de conta",
       checks: [
-        check("nenhum executor sobrevivente", alive.length === 0, alive),
-        check("nenhum token/segredo nos artefatos .duo", leaks.length === 0, leaks),
         // Amostra vazia não prova nada: com o gate em partes, a base precisa conter os repositórios delas.
+        check("nenhum executor sobrevivente", launched.length > 0 && alive.length === 0, { launched: launched.length, alive }),
+        check("nenhum token/segredo nos artefatos .duo", leaks.length === 0, leaks),
         check("catálogos sem e-mail/dados de conta", models.length > 0 && models.every((f) => !/@/.test(readFileSync(f, "utf8"))), { repos: repos.length, tasks: tasks.length, models: models.length }),
       ],
     };
