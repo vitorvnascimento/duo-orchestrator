@@ -523,16 +523,10 @@ const CRITERIA = {
   async Q10() {
     const repos = allRepos();
     const tasks = repos.flatMap((r) => allTasks(r));
-    // Fim confirmado: a ponte zera `child` e deixa `childExited`. Contar só `child` nunca encontrava executor nenhum.
-    const launched = tasks.filter((t) => t.pids?.child || t.pids?.childExited);
-    const alive = launched.filter((t) => t.pids.child && !t.pids.childExited).map((t) => t.pids.child).filter((pid) => {
-      try {
-        process.kill(pid, 0);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    // Todo executor aberto precisa do fim registrado: PID morto não basta, porque um descendente pode seguir vivo.
+    // Gemini no Windows: a conferência completa (drift) apaga `child` e `childExited`, e ela só fecha com o fim confirmado.
+    const launched = tasks.filter((t) => t.pids?.child || t.pids?.childStartedAt || t.pids?.childExited !== undefined);
+    const unconfirmed = launched.filter((t) => t.pids.childExited !== true && !(!t.pids.child && t.drift?.status === "complete")).map((t) => t.taskId);
     // Limite de palavra: "task-2026…" contém "sk-2026…" e não é segredo.
     const secretRe = /((?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}|(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|refresh_token|access_token"\s*:\s*"[^"]{8,})/;
     const leaks = [];
@@ -546,7 +540,7 @@ const CRITERIA = {
       title: "Higiene: sem processos órfãos, sem segredos, sem dados de conta",
       checks: [
         // Amostra vazia não prova nada: com o gate em partes, a base precisa conter os repositórios delas.
-        check("nenhum executor sobrevivente", launched.length > 0 && alive.length === 0, { launched: launched.length, alive }),
+        check("nenhum executor sobrevivente", launched.length > 0 && unconfirmed.length === 0, { launched: launched.length, unconfirmed }),
         check("nenhum token/segredo nos artefatos .duo", leaks.length === 0, leaks),
         check("catálogos sem e-mail/dados de conta", models.length > 0 && models.every((f) => !/@/.test(readFileSync(f, "utf8"))), { repos: repos.length, tasks: tasks.length, models: models.length }),
       ],
