@@ -324,9 +324,9 @@ describe("arquivos do hook", () => {
       const files = writeGateFiles(wt, home, allow, { nodePath: process.execPath, hookScript: hang, ...(timeoutSec ? { timeoutSec } : {}) });
       return (JSON.parse(files.hooksText) as Record<string, { PreToolUse: { hooks: { command: string; timeout: number }[] }[] }>)["duo-gate"]!.PreToolUse[0]!.hooks[0]!;
     };
-    // The watchdog polls every second: with the cutoff 5 s later, a hook that never starts ends in a killed executor.
-    for (const t of [2, 5, 10]) assert.ok(hookOf(t).timeout >= hookGraceSec(t) + 5, String(t));
-    assert.equal(hookOf().timeout, 30);
+    // Hook that never starts: 1 s watchdog poll + 5 s from SIGTERM to SIGKILL must fit before agy's cutoff.
+    for (const t of [2, 5, 10]) assert.ok(hookOf(t).timeout > hookGraceSec(t) + 1 + 5, String(t));
+    assert.equal(hookOf().timeout, 35);
     // Windows, 2026-12-23: cmd + node took longer than the old 1.5 s margin, agy cut first and released the write.
     if (process.platform === "win32") return;
     const { command, timeout } = hookOf(2);

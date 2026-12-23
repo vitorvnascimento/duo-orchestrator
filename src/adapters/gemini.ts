@@ -45,7 +45,10 @@ export function geminiPlatformSupported(p: NodeJS.Platform): boolean {
 // 1.6.1/win32: bateria 35 aprovados, 0 falhas, 0 inconclusivos em 19/12/2026 (alvo .jpg; G2 não se aplica, F5 manual).
 // 1.6.2/darwin: bateria completa em 22/12/2026, todos os cenários PASS, em partes: imagem com alvo .jpg, P-browser com o
 // neon-high, G5 e P-schedule refeitos depois (outro programa usava o perfil real; faltava a sonda de espera do schedule).
-export const GEMINI_VERIFIED: readonly VerifiedAgy[] = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }];
+// 1.6.3/darwin: bateria completa em 23/12/2026, em partes: imagem com alvo .jpg, P-browser com o neon-high, G5 e P-schedule
+// refeitos (outro programa usava o perfil real; faltava conferir as notas), H-* repetidos com o prazo novo do hook.
+// 1.6.2/win32: ainda fora (docs/evidencias/gate-0.7.6/windows-0.7.6.md): a trava falhou sob carga; repetir com o prazo novo.
+export const GEMINI_VERIFIED: readonly VerifiedAgy[] = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }, { version: "1.6.3", platform: "darwin" }];
 /**
  * Versões em que a geração de imagem (subagente image-generator + generate_image) passou nas sondas de imagem da
  * bateria (tests/e2e/gemini-e2e.mjs, cenários I-*). Lista própria e mais estreita que GEMINI_VERIFIED: nome do
@@ -57,7 +60,8 @@ export const GEMINI_VERIFIED: readonly VerifiedAgy[] = [{ version: "1.5.14", pla
 // 1.5.31/win32: os mesmos seis cenários PASS em 15/12/2026 (a7bf871, alvo .jpg).
 // 1.5.32/darwin: os mesmos seis cenários PASS em 16/12/2026 (alvo .jpg); 1.5.32/win32 também, em 17/12/2026; 1.6.1/darwin em 19/12/2026; 1.6.1/win32 em 19/12/2026 (35 aprovados, alvo .jpg).
 // 1.6.2/darwin: os mesmos seis cenários PASS em 22/12/2026 (alvo .jpg).
-export const GEMINI_IMAGE_VERIFIED: readonly VerifiedAgy[] = [{ version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }];
+// 1.6.3/darwin: os mesmos seis cenários PASS em 23/12/2026 (alvo .jpg).
+export const GEMINI_IMAGE_VERIFIED: readonly VerifiedAgy[] = [{ version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }, { version: "1.6.3", platform: "darwin" }];
 /** Mensagens de ferramenta negada pela contenção (hook do duo, regras da sessão ou sandbox do SO). */
 const DENIAL = /denied by pre-tool hook|JSON hook .* failed|failed to unmarshal result from hook|permission check failed|Matches user-configured deny rule|operation not permitted/i;
 

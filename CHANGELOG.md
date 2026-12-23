@@ -2,6 +2,18 @@
 
 **English** · [Português](#português)
 
+## Unreleased
+
+### English
+
+- Gemini: under heavy load on Windows, `agy` could cut the gate hook before it denied and release a write. The bridge detected it, stopped the executor and did not integrate the result, but the write had already happened in the disposable worktree. `agy`'s cutoff is now 35 s instead of 10 s, after the bridge's own limits: a hook that starts late still denies, and one that never starts ends with the executor stopped first.
+- `agy` 1.6.3 is verified on macOS (Gemini battery on 2026-12-23, wait probe 30,044 ms). On Windows, 1.6.2 stays refused until the battery passes with the new cutoff.
+
+### Português
+
+- Gemini: com o Windows muito carregado, o `agy` podia cortar o hook do gate antes da negação e liberar uma escrita. A ponte detectava, encerrava o executor e não integrava o resultado, mas a escrita já tinha acontecido na worktree descartável. O corte do `agy` agora é de 35 s em vez de 10 s, depois dos limites da própria ponte: um hook que sobe tarde ainda nega, e um que nem sobe termina com o executor encerrado antes.
+- O `agy` 1.6.3 está verificado no macOS (bateria do Gemini em 23/12/2026, sonda de espera 30.044 ms). No Windows, o 1.6.2 segue recusado até a bateria passar com o corte novo.
+
 ## 0.7.6 — 2026-12-22
 
 ### English
