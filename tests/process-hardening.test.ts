@@ -22,6 +22,7 @@ function groupExists(pid: number): boolean {
   }
 }
 
+// Os prazos abaixo deixam folga para um `node` abrir e imprimir com a máquina carregada: 250 ms falhava em 22/12/2026.
 async function isolated(body: string): Promise<void> {
   const directory = mkdtempSync(join(tmpdir(), "duo-hardening-"));
   const pidFile = join(directory, "pids");
@@ -33,7 +34,7 @@ async function isolated(body: string): Promise<void> {
     const recordPid = (pid) => appendFileSync(${JSON.stringify(pidFile)}, pid + '\\n');
     const options = {
       command: process.execPath, cwd: process.cwd(), env: process.env,
-      timeoutMs: 2000, killGraceMs: 80, maxOutputBytes: 1024,
+      timeoutMs: 8000, killGraceMs: 80, maxOutputBytes: 1024,
       onSpawn: recordPid,
     };
     ${body}
@@ -48,7 +49,7 @@ async function isolated(body: string): Promise<void> {
   });
   const watchdog = setTimeout(() => {
     if (host.pid !== undefined && groupExists(host.pid)) process.kill(-host.pid, "SIGKILL");
-  }, 5000);
+  }, 15_000);
   try {
     assert.equal(await closed, 0, `${stderr}\n${stdout}`);
   } finally {
@@ -86,14 +87,14 @@ it("runQuick: limita timeout com TERM ignorado e descendente segurando pipes", {
       const started = Date.now();
       const result = runQuick('/bin/sh', ['-c',
         'trap "" TERM; printf "%s\\\\n" "$$"; ' +
-        (descendant ? '(sleep 1.2) & ' : '') + 'sleep 0.8'
-      ], { timeoutMs: 150 });
+        (descendant ? '(sleep 6) & ' : '') + 'sleep 5'
+      ], { timeoutMs: 600 });
       const pid = Number(result.stdout.trim());
       assert.ok(Number.isSafeInteger(pid) && pid > 0, JSON.stringify(result));
       recordPid(pid);
       assert.equal(result.ok, false);
       assert.match(result.error, /ETIMEDOUT/);
-      assert.ok(Date.now() - started < 450, 'timeout deve ser limitado, sem esperar o trap');
+      assert.ok(Date.now() - started < 3000, 'timeout deve ser limitado, sem esperar o trap');
       if (descendant) {
         const deadline = Date.now() + 1000;
         let alive = true;
@@ -142,7 +143,7 @@ it("runProcess: a primeira causa vence durante a grace", { skip: IS_WINDOWS }, a
     for (const cause of ['output', 'cancel', 'timeout']) {
       const controller = new AbortController();
       const result = await runProcess({
-        ...options, timeoutMs: 250, killGraceMs: 400, maxOutputBytes: 16,
+        ...options, timeoutMs: cause === 'timeout' ? 1500 : 8000, killGraceMs: 400, maxOutputBytes: 16,
         signal: controller.signal,
         args: ['-e',
           "process.on('SIGTERM', () => { process.stdout.write('x'.repeat(100)); }); " +
@@ -190,7 +191,7 @@ it("runProcess: callback que lança durante grace preserva timeout/cancelamento/
       const controller = new AbortController();
       let calls = 0;
       const result = await runProcess({
-        ...options, timeoutMs: 250, killGraceMs: 100,
+        ...options, timeoutMs: cause === 'timeout' ? 1500 : 8000, killGraceMs: 1000,
         maxOutputBytes: cause === 'output' ? 16 : 1024,
         signal: controller.signal,
         args: ['-e',
@@ -220,7 +221,7 @@ for (const cause of ["saída normal", "timeout"] as const) {
     await isolated(`
       const started = Date.now();
       const result = await runProcess({
-        ...options, timeoutMs: 300,
+        ...options, timeoutMs: ${cause === "timeout" ? 1500 : 8000},
         args: ['-e', ${JSON.stringify(`
           const { spawn } = require('node:child_process');
           const escaped = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
@@ -231,19 +232,22 @@ for (const cause of ["saída normal", "timeout"] as const) {
       });
       assert.equal(result.timedOut, ${cause === "timeout"});
       assert.ok(result.stdoutHead.includes('escaped:'));
-      assert.ok(Date.now() - started < 3500, 'a ponte ficou presa nos pipes herdados');
+      assert.ok(Date.now() - started < 7000, 'a ponte ficou presa nos pipes herdados');
     `);
   });
 }
 
 it("runProcess: saída normal não deixa timer segurando o event loop da ponte", { skip: IS_WINDOWS }, async () => {
-  const started = Date.now();
+  // Conta só do retorno até a saída: o tempo de abrir o `node` varia com a carga da máquina.
   await isolated(`
     const result = await runProcess({ ...options, args: ['-e', 'process.exit(0)'] });
     assert.equal(result.exitCode, 0);
+    const returned = Date.now();
+    process.on('exit', () => {
+      const elapsed = Date.now() - returned;
+      assert.ok(elapsed < 1500, 'a ponte levou ' + elapsed + ' ms para sair depois de uma execução normal');
+    });
   `);
-  const elapsed = Date.now() - started;
-  assert.ok(elapsed < 1500, `a ponte levou ${elapsed} ms para sair depois de uma execução normal`);
 });
 
 it("TailBuffer: preserva exatamente os últimos 65536 bytes de stderr", { skip: IS_WINDOWS }, async () => {

@@ -500,8 +500,10 @@ const CRITERIA = {
   },
 
   async Q9() {
-    // Guarda de tempo, não critério: a suíte passou de 10 min (build + ~1520 testes em série) em 13/12/2026.
-    const r = spawnSync("npm", ["test"], { cwd: ROOT, encoding: "utf8", timeout: 20 * 60_000 });
+    // Guarda de tempo, não critério: a suíte passou de 10 min (build + ~1520 testes em série) em 13/12/2026
+    // e de 20 min (~1590 testes, Mac com carga média acima de 20) em 22/12/2026.
+    const r = spawnSync("npm", ["test"], { cwd: ROOT, encoding: "utf8", timeout: 40 * 60_000 });
+    writeFileSync(join(BASE, "npm-test.tap"), r.stdout);
     // Contagens só do resumo TAP final (o último bloco "# tests ... # duration_ms"), nunca de diagnósticos no meio.
     const summary = /# tests (\d+)\n# suites \d+\n# pass (\d+)\n# fail (\d+)\n# cancelled (\d+)\n# skipped (\d+)\n# todo (\d+)\n# duration_ms [\d.]+\s*$/.exec(r.stdout);
     const m = summary && [summary[0], summary[1], summary[2], summary[3]];
@@ -510,10 +512,11 @@ const CRITERIA = {
     const todo = Number(summary?.[6] ?? 0);
     // Corpo de TODO roda: "not ok ... # TODO" é asserção falhando marcada como pendente, e reprova.
     const failingTodo = (r.stdout.match(/^\s*not ok \d+ .*# TODO/gm) ?? []).length;
+    const failedNames = [...r.stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((x) => x[1]);
     return {
       points: POINTS.Q9,
       title: "Suíte offline completa",
-      checks: [check("npm test: todos passam, nenhuma falha", r.status === 0 && m && Number(m[1]) === Number(m[2]) + todo && m[3] === "0" && failingTodo === 0 && cancelled === 0 && skipped === 0, m ? `${m[2]}/${m[1]} (falhas: ${m[3]}, todo: ${todo}, todo falhando: ${failingTodo}, pulados: ${skipped}, cancelados: ${cancelled})` : r.stdout.slice(-300))],
+      checks: [check("npm test: todos passam, nenhuma falha", r.status === 0 && m && Number(m[1]) === Number(m[2]) + todo && m[3] === "0" && failingTodo === 0 && cancelled === 0 && skipped === 0, m ? `${m[2]}/${m[1]} (falhas: ${m[3]}, todo: ${todo}, todo falhando: ${failingTodo}, pulados: ${skipped}, cancelados: ${cancelled})${failedNames.length ? ` — ${failedNames.join(" | ")}` : ""}` : r.stdout.slice(-300))],
     };
   },
 

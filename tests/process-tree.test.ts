@@ -108,7 +108,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
     });
   }
 
-  it("close normal: encerra descendente com pipes redirecionados sem marcar flags", { timeout: 5000 }, async () => {
+  it("close normal: encerra descendente com pipes redirecionados sem marcar flags", { timeout: 15_000 }, async () => {
     let pgid: number | undefined;
     const pending = runProcess({
       command: process.execPath,
@@ -119,7 +119,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
         ], { stdio: ['ignore', 'pipe', 'ignore'] });
         descendant.stdout.once('data', () => process.exit(0));
       `],
-      cwd: process.cwd(), env: process.env, timeoutMs: 2000,
+      cwd: process.cwd(), env: process.env, timeoutMs: 8000,
       killGraceMs: KILL_GRACE_MS, maxOutputBytes: 1024,
       onSpawn: (pid) => { pgid = pid; },
     });
@@ -146,7 +146,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
       args: ["-c", `(trap "" TERM; sleep 30) & exit 0`],
       cwd: process.cwd(),
       env: process.env,
-      timeoutMs: 250,
+      timeoutMs: 1000,
       killGraceMs: KILL_GRACE_MS,
       maxOutputBytes: 1024,
       onSpawn: (pid) => { pgid = pid; },
@@ -155,7 +155,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
       const result = await pending;
       assert.equal(result.timedOut, true);
       assert.equal(result.interruptedLeader, false, "o líder saiu sozinho antes do prazo: não foi interrompido");
-      assert.ok(Date.now() - started < 1500, "runProcess ficou pendurado no descendente");
+      assert.ok(Date.now() - started < 3500, "runProcess ficou pendurado no descendente");
       assert.ok(pgid !== undefined);
       await waitForEmptyGroup(pgid);
     } finally {
@@ -163,17 +163,19 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
     }
   });
 
-  it("timeout com o evento de saída atrasado na fila: líder que saiu sozinho não conta como interrompido", { timeout: 5000 }, async () => {
+  it("timeout com o evento de saída atrasado na fila: líder que saiu sozinho não conta como interrompido", { timeout: 8000 }, async () => {
+    let spawnedAt = Infinity;
     const result = await runProcess({
       command: process.execPath,
       args: ["-e", "console.log('x'); setTimeout(() => process.exit(0), 40);"],
       cwd: process.cwd(),
       env: process.env,
-      timeoutMs: 130,
+      timeoutMs: 1500,
       killGraceMs: KILL_GRACE_MS,
       maxOutputBytes: 1024,
       // trava o laço de eventos: o prazo vence antes de a ponte processar a saída do líder
-      onLine: () => { const until = Date.now() + 270; while (Date.now() < until) { /* ocupado */ } },
+      onSpawn: () => { spawnedAt = Date.now(); },
+      onLine: () => { const until = Math.max(spawnedAt + 2000, Date.now() + 500); while (Date.now() < until) { /* ocupado */ } },
     });
     assert.equal(result.timedOut, true, "o prazo precisa vencer com a saída ainda na fila");
     assert.equal(result.exitCode, 0);
@@ -192,7 +194,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
           args: ["-c", `(trap "" TERM; printf 'ready\\n'; ${closeOutput ? "exec > /dev/null 2>&1; " : ""}sleep 30) & wait`],
           cwd: process.cwd(),
           env: process.env,
-          timeoutMs: reason === "timeout" ? 250 : 10_000,
+          timeoutMs: reason === "timeout" ? 1000 : 10_000,
           killGraceMs: KILL_GRACE_MS,
           maxOutputBytes: 1024,
           signal: controller.signal,
@@ -208,7 +210,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
           const result = await Promise.race([
             pending,
             new Promise<never>((_, reject) => {
-              watchdog = setTimeout(() => reject(new Error("runProcess não encerrou o grupo")), 1500);
+              watchdog = setTimeout(() => reject(new Error("runProcess não encerrou o grupo")), 3500);
             }),
           ]);
           assert.ok(ready, "descendente deve instalar o trap antes do encerramento");
@@ -231,7 +233,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
   }
 
   for (const closeOutput of [false, true]) {
-    it(`exit: elimina grupo cujo líder já saiu${closeOutput ? " e fechou os pipes" : ""}`, { timeout: 5000 }, async () => {
+    it(`exit: elimina grupo cujo líder já saiu${closeOutput ? " e fechou os pipes" : ""}`, { timeout: 15_000 }, async () => {
       const moduleUrl = new URL("../src/adapters/process.js", import.meta.url).href;
       const script = `(trap "" TERM; printf 'ready\\n'; ${closeOutput ? "exec > /dev/null 2>&1; " : ""}sleep 30) & wait`;
       const host = spawn(process.execPath, ["--input-type=module", "-e", `
@@ -260,7 +262,7 @@ describe("encerramento de grupos POSIX", { skip: IS_WINDOWS }, () => {
       });
       host.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
       const closed = once(host, "close");
-      const watchdog = setTimeout(() => host.kill("SIGKILL"), 2000);
+      const watchdog = setTimeout(() => host.kill("SIGKILL"), 8000);
       try {
         const [code, signal] = await closed;
         assert.equal(code, 0, stderr);
