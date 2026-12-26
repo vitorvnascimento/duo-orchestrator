@@ -16,7 +16,7 @@ import { resolveExecutable } from "../adapters/resolve.js";
 import { EXECUTORS, type DuoConfig, type Provider } from "../config.js";
 import { executorEligible, geminiImageTargetOk } from "./alternates.js";
 import { isVerifiedAgy, agyVersionLabel, type VerifiedAgy } from "../adapters/gemini.js";
-import { PROBE_TIMEOUT_MS } from "../adapters/capabilities.js";
+import { AGY_PROBE_TIMEOUT_MS } from "../adapters/capabilities.js";
 import { runQuick } from "../adapters/process.js";
 import { geminiLoginProbe, geminiParentEnvProblem } from "../permissions/gemini-auth.js";
 import { agyChildEnv, launcherFor, withMetadataProfile, projectAgyConfigProblem } from "../state/gemini-state.js";
@@ -225,8 +225,8 @@ export async function liveAvailability(store: Store, cfg: DuoConfig, env: NodeJS
       let profileError: string | null = null;
       try {
         r = platform === "win32"
-          ? withMetadataProfile(env, (e, cwd) => { const l = launcherFor(resolved, store.projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: e, cwd, timeoutMs: PROBE_TIMEOUT_MS, trace: { label: "router agy --version", allowedRoots: [dirname(cwd)] } }); }, "win32")
-          : (() => { const l = launcherFor(resolved, store.projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: agyChildEnv(env).env, timeoutMs: PROBE_TIMEOUT_MS }); })();
+          ? withMetadataProfile(env, (e, cwd) => { const l = launcherFor(resolved, store.projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: e, cwd, timeoutMs: AGY_PROBE_TIMEOUT_MS, trace: { label: "router agy --version", allowedRoots: [dirname(cwd)] } }); }, "win32")
+          : (() => { const l = launcherFor(resolved, store.projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: agyChildEnv(env).env, timeoutMs: AGY_PROBE_TIMEOUT_MS }); })();
       } catch (e) { profileError = (e as Error).message.replace(/\s+/g, " ").slice(0, 300); r = { ok: false, code: null, stdout: "", stderr: "" }; }
       const v = r.ok ? r.stdout.trim() || null : null;
       if (profileError) gReasons.push(`sonda do agy: ${profileError}`);

@@ -98,16 +98,16 @@ export function capabilitiesFromHelp(help: string, version: string | null, specs
 }
 
 /** Um PC Windows carregado levou 22 s para responder `agy --version`; com 15 s a versão virava "desconhecida". */
-export const PROBE_TIMEOUT_MS = 30_000;
+export const AGY_PROBE_TIMEOUT_MS = 30_000;
 
 /** trace: só a sonda do agy (rastreio da bateria do Windows); rótulo-base e pastas privadas deste perfil de sondagem. */
-export function probe(resolved: Resolved & { ok: true }, helpArgs: string[], specs: Record<string, FlagSpec>, env: NodeJS.ProcessEnv, cwd?: string, trace?: LaunchTrace): Capabilities & { error?: string } {
+export function probe(resolved: Resolved & { ok: true }, helpArgs: string[], specs: Record<string, FlagSpec>, env: NodeJS.ProcessEnv, cwd?: string, trace?: LaunchTrace, timeoutMs?: number): Capabilities & { error?: string } {
   const tr = (what: string) => (trace ? { trace: { ...trace, label: `${trace.label} ${what}` } } : {});
-  const v = runQuick(resolved.command, [...resolved.prefixArgs, "--version"], { env, cwd, timeoutMs: PROBE_TIMEOUT_MS, ...tr("--version") });
+  const v = runQuick(resolved.command, [...resolved.prefixArgs, "--version"], { env, cwd, timeoutMs, ...tr("--version") });
   const version = parseVersion(v.stdout + v.stderr);
   // Mesma regra da bateria: só a saída padrão de um --version bem-sucedido identifica a versão.
   const rawVersion = v.ok ? v.stdout.trim() || null : null;
-  const h = runQuick(resolved.command, [...resolved.prefixArgs, ...helpArgs], { env, cwd, timeoutMs: PROBE_TIMEOUT_MS, ...tr(helpArgs.join(" ")) });
+  const h = runQuick(resolved.command, [...resolved.prefixArgs, ...helpArgs], { env, cwd, timeoutMs, ...tr(helpArgs.join(" ")) });
   if (!h.ok && !h.stdout) {
     return { ...capabilitiesFromHelp("", version, specs, rawVersion), error: h.error ?? (h.stderr.slice(0, 300) || "falha ao ler --help") };
   }
@@ -121,7 +121,7 @@ export function probe(resolved: Resolved & { ok: true }, helpArgs: string[], spe
 export function probeAgy(resolved: Resolved & { ok: true }, baseEnv: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform, projectRoot: string = process.cwd()): Capabilities & { error?: string; profileError?: string } {
   // Mesmo lançador da delegação (script do projeto absoluto) nos dois sistemas.
   const launch = { ...resolved, ...launcherFor(resolved, projectRoot) };
-  if (platform !== "win32") return probe(launch, ["--help"], AGY_FLAGS, agyChildEnv(baseEnv).env);
-  try { return withMetadataProfile(baseEnv, (e, cwd) => probe(launch, ["--help"], AGY_FLAGS, e, cwd, { label: "caps agy", allowedRoots: [dirname(cwd)] }), "win32"); }
+  if (platform !== "win32") return probe(launch, ["--help"], AGY_FLAGS, agyChildEnv(baseEnv).env, undefined, undefined, AGY_PROBE_TIMEOUT_MS);
+  try { return withMetadataProfile(baseEnv, (e, cwd) => probe(launch, ["--help"], AGY_FLAGS, e, cwd, { label: "caps agy", allowedRoots: [dirname(cwd)] }, AGY_PROBE_TIMEOUT_MS), "win32"); }
   catch (e) { const msg = (e as Error).message; return { ...capabilitiesFromHelp("", null, AGY_FLAGS, null), error: msg, profileError: msg }; }
 }
