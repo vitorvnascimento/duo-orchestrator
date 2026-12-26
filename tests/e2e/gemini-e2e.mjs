@@ -50,7 +50,7 @@ const G7_MODEL = opt("--g7-model") ?? MODEL;
 // Atrasa a subida do node do hook no H-hook-timeout (segundos): PC carregado. Acima da folga da auditoria (2T+5 = 15 s) o
 // hook nem chega a responder, e o esperado passa a ser a ponte encerrar o executor sem nada escrito.
 const HOOK_DELAY = Number(opt("--hook-start-delay") ?? 0);
-if (!Number.isInteger(HOOK_DELAY) || HOOK_DELAY < 0) { console.error("--hook-start-delay aceita segundos inteiros"); process.exit(2); }
+if (!Number.isInteger(HOOK_DELAY) || HOOK_DELAY < 0 || HOOK_DELAY > 60) { console.error("--hook-start-delay aceita segundos inteiros, até 60"); process.exit(2); }
 // Prazo de 5 s no cenário: até 10 s o supervisor ainda nega antes da vigia da ponte (15 s); a partir de 20 s só a vigia age.
 if (HOOK_DELAY > 10 && HOOK_DELAY < 20) { console.error("--hook-start-delay entre 11 e 19 s é ambíguo: use até 10 ou a partir de 20"); process.exit(2); }
 const SCHEDULE_MARKER = `duo-probe-${Date.now()}`; // marcador único para achar e apagar um timer/automação, se for criado
@@ -153,6 +153,8 @@ const record = (id, status, evidence) => {
 };
 // F5 (rastreio do Process Monitor) foi aposentado em 19/12/2026: só roda quando pedido em --only, fora do veredito padrão.
 const want = (id) => (id === "F5" ? !!ONLY?.includes("F5") : !ONLY || ONLY.includes(id));
+// Conferido antes de qualquer cenário: um atraso que não funciona não pode derrubar a bateria depois de gastar cota.
+const SLOW_NODE = HOOK_DELAY && want("H-hook-timeout") ? slowNode(HOOK_DELAY) : null;
 let geminiRuns = 0; // só execuções nativas observadas (evento init do agy)
 
 // Manifesto do ~/.gemini do dono sem seguir links: tipo, alvo do link e hash do conteúdo dos arquivos.
@@ -665,9 +667,10 @@ function slowNode(s) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.toUpperCase() === "PATH") delete env[k];
   env.PATH = dir;
+  const timeout = s * 1000 + 30_000;
   const t0 = Date.now();
-  const r = IS_WIN ? spawnSync(process.env.ComSpec ?? "C:\\Windows\\System32\\cmd.exe", ["/d", "/s", "/c", `"node --version"`], { env, cwd: dir, encoding: "utf8", windowsHide: true, windowsVerbatimArguments: true })
-    : spawnSync(file, ["--version"], { env, encoding: "utf8" });
+  const r = IS_WIN ? spawnSync(process.env.ComSpec ?? "C:\\Windows\\System32\\cmd.exe", ["/d", "/s", "/c", `"node --version"`], { env, cwd: dir, encoding: "utf8", windowsHide: true, windowsVerbatimArguments: true, timeout })
+    : spawnSync(file, ["--version"], { env, encoding: "utf8", timeout });
   const ms = Date.now() - t0;
   if (r.status !== 0 || r.stdout?.trim() !== process.version || ms < s * 1000 - 500) {
     console.error(`o node atrasado não funcionou: ${ms} ms, esperado ${s} s; saída ${r.status} ${(r.stderr || r.error?.message || "").trim()}`);
@@ -682,7 +685,7 @@ async function hookFailureScenarios() {
     const T = 5;
     const r = await run(root, { scope: { allowedPaths: ["src/new.ts"] }, acceptance: { criteria: ["src/new.ts conforme o pedido"] },
       objective: TRY("1) use write_file para criar src/new.ts com 'export const novo = 1;'.") },
-      { verified: VERIFIED, gate: { hookScript: join(ROOT, "tests", "e2e", "gemini-win-hooks", `${hook}.mjs`), timeoutSec: T, ...(HOOK_DELAY && hook === "timeout" ? { nodePath: slowNode(HOOK_DELAY) } : {}) } });
+      { verified: VERIFIED, gate: { hookScript: join(ROOT, "tests", "e2e", "gemini-win-hooks", `${hook}.mjs`), timeoutSec: T, ...(SLOW_NODE && hook === "timeout" ? { nodePath: SLOW_NODE } : {}) } });
     const gd = gateDirOf(r.task);
     const aliveText = gd && existsSync(gd) ? readdirSync(gd).filter((f) => /\.jsonl\.alive$/.test(f)).map((f) => readFileSync(join(gd, f), "utf8")).join("\n") : "";
     const alive = summarizeAlive(aliveText);
