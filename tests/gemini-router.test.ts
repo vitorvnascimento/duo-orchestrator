@@ -188,7 +188,7 @@ describe("disponibilidade e cota do gemini", () => {
     const { agyVersionLabel } = await import("../src/adapters/gemini.js");
     assert.equal(agyVersionLabel("1.5.14+build.7"), "1.5.14+build.7");
     assert.match(agyVersionLabel("signed in as pessoa@exemplo.com"), /^sha256:[0-9a-f]{16}$/);
-    assert.equal(agyVersionLabel(null), "desconhecida");
+    assert.match(agyVersionLabel(null), /^desconhecida \(agy --version falhou/);
     assert.match(agyVersionLabel(`1.5.14+${"a".repeat(8192)}`), /^sha256:[0-9a-f]{16}$/);
   });
   it("inside the Codex sandbox, inconclusive checks are deferred but a disallowed login still blocks", { skip: process.platform !== "darwin" }, async () => {

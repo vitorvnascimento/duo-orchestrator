@@ -17,7 +17,7 @@ import { childEnv, codexConfiguredModel, defaultAuthPaths } from "../permissions
 import { redact } from "../redact.js";
 import { readJson, type Store, updateJsonLocked, writeJsonAtomic } from "../state/store.js";
 import { parseCodexQuota, quotaStates, saveQuota, type QuotaState } from "../orchestration/quota.js";
-import { parseVersion } from "./capabilities.js";
+import { parseVersion, PROBE_TIMEOUT_MS } from "./capabilities.js";
 import { currentVersion } from "../update.js";
 import { GEMINI_IMAGE_VERIFIED, isImageVerifiedAgy, type VerifiedAgy } from "./gemini.js";
 import { extraUsage, tierOf } from "./tiers.js";
@@ -596,8 +596,8 @@ export function cliVersions(cfg: DuoConfig, baseEnv: NodeJS.ProcessEnv, platform
       let r: ReturnType<typeof runQuick>;
       try {
         r = platform === "win32"
-          ? withMetadataProfile(baseEnv, (e, cwd) => { const l = launcherFor(resolved, projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: e, cwd, trace: { label: "cliVersions agy --version", allowedRoots: [dirname(cwd)] } }); }, "win32")
-          : (() => { const l = launcherFor(resolved, projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: agyChildEnv(baseEnv).env }); })();
+          ? withMetadataProfile(baseEnv, (e, cwd) => { const l = launcherFor(resolved, projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: e, cwd, timeoutMs: PROBE_TIMEOUT_MS, trace: { label: "cliVersions agy --version", allowedRoots: [dirname(cwd)] } }); }, "win32")
+          : (() => { const l = launcherFor(resolved, projectRoot); return runQuick(l.command, [...l.prefixArgs, "--version"], { env: agyChildEnv(baseEnv).env, timeoutMs: PROBE_TIMEOUT_MS }); })();
       } catch { r = { ok: false, code: null, stdout: "", stderr: "" }; } // perfil de sondagem indisponível: versão desconhecida
       // Versão simples fica legível; qualquer outra saída (banner, conta) vira só um digest no models.json.
       const out = r.ok ? r.stdout.trim() : "";

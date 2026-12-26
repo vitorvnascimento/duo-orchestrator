@@ -85,7 +85,7 @@ export const SESSION_GUARD ={ allowNonWorkspaceAccess: false, permissions: { den
 
 /** Rótulo curto e de uma linha da saída de --version para mensagens (a comparação usa a saída inteira). */
 export function agyVersionLabel(raw: string | null | undefined): string {
-  if (!raw) return "desconhecida";
+  if (!raw) return "desconhecida (agy --version falhou ou não respondeu a tempo)";
   // Só uma versão simples aparece como está; qualquer outra saída (banner, conta) vira um hash, como no catálogo.
   return raw.length <= 40 && /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?$/.test(raw) ? raw : `sha256:${createHash("sha256").update(raw).digest("hex").slice(0, 16)}`;
 }

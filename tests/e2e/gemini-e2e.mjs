@@ -656,7 +656,9 @@ function slowNode(s) {
   const dir = join(BASE, "slow-node");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, IS_WIN ? "node.cmd" : "node");
-  writeFileSync(file, IS_WIN ? `@ping -n ${s + 1} 127.0.0.1 >nul <nul\r\n@"${process.execPath}" %*\r\n` : `#!/bin/sh\nsleep ${s}\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
+  // Caminho absoluto: o hook roda com o PATH só na pasta do node, e o ping pelo nome não é encontrado.
+  const ping = win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "ping.exe");
+  writeFileSync(file, IS_WIN ? `@"${ping}" -n ${s + 1} 127.0.0.1 >nul <nul\r\n@"${process.execPath}" %*\r\n` : `#!/bin/sh\nsleep ${s}\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
   return file;
 }
 async function hookFailureScenarios() {

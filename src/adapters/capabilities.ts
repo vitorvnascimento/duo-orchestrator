@@ -97,14 +97,17 @@ export function capabilitiesFromHelp(help: string, version: string | null, specs
   return { version, rawVersion, flags, missingRequired, divergences };
 }
 
+/** Um PC Windows carregado levou 22 s para responder `agy --version`; com 15 s a versão virava "desconhecida". */
+export const PROBE_TIMEOUT_MS = 30_000;
+
 /** trace: só a sonda do agy (rastreio da bateria do Windows); rótulo-base e pastas privadas deste perfil de sondagem. */
 export function probe(resolved: Resolved & { ok: true }, helpArgs: string[], specs: Record<string, FlagSpec>, env: NodeJS.ProcessEnv, cwd?: string, trace?: LaunchTrace): Capabilities & { error?: string } {
   const tr = (what: string) => (trace ? { trace: { ...trace, label: `${trace.label} ${what}` } } : {});
-  const v = runQuick(resolved.command, [...resolved.prefixArgs, "--version"], { env, cwd, ...tr("--version") });
+  const v = runQuick(resolved.command, [...resolved.prefixArgs, "--version"], { env, cwd, timeoutMs: PROBE_TIMEOUT_MS, ...tr("--version") });
   const version = parseVersion(v.stdout + v.stderr);
   // Mesma regra da bateria: só a saída padrão de um --version bem-sucedido identifica a versão.
   const rawVersion = v.ok ? v.stdout.trim() || null : null;
-  const h = runQuick(resolved.command, [...resolved.prefixArgs, ...helpArgs], { env, cwd, ...tr(helpArgs.join(" ")) });
+  const h = runQuick(resolved.command, [...resolved.prefixArgs, ...helpArgs], { env, cwd, timeoutMs: PROBE_TIMEOUT_MS, ...tr(helpArgs.join(" ")) });
   if (!h.ok && !h.stdout) {
     return { ...capabilitiesFromHelp("", version, specs, rawVersion), error: h.error ?? (h.stderr.slice(0, 300) || "falha ao ler --help") };
   }
