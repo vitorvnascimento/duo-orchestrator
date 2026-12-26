@@ -55,11 +55,13 @@ export class CodexAdapter implements ExecutorAdapter {
     else args.push("--sandbox", sandbox);
     enforced.push(`sandbox=${sandbox} (imposto pelo SO via Codex; leitura de disco não é restringida)`);
     if (writes && caps.flags.config) {
-      args.push("--config", "sandbox_workspace_write.network_access=false");
+      // writable_roots do usuário ou de um .codex/config.toml do projeto abriria escrita fora da worktree.
+      args.push("--config", "sandbox_workspace_write.network_access=false", "--config", "sandbox_workspace_write.writable_roots=[]");
       enforced.push("rede desativada no sandbox (impede chamar outra IA a partir do executor)");
     }
     // Desde a 0.180.0 o padrão em workspace-write é auto_review: um modelo aprova rede e escrita fora da pasta. Com "user", sem ninguém para responder, o exec nega.
-    if (caps.flags.config) args.push("--config", 'approvals_reviewer="user"');
+    // "never" nem deixa pedir; fora do computer use, que depende da aprovação nativa por app.
+    if (caps.flags.config) args.push("--config", 'approvals_reviewer="user"', ...(computerUse ? [] : ["--config", 'approval_policy="never"']));
     if (!resuming) args.push("--cd", input.cwd);
     args.push("--output-schema", schemaPath);
     if (lastMessagePath) args.push("--output-last-message", lastMessagePath);
@@ -70,7 +72,6 @@ export class CodexAdapter implements ExecutorAdapter {
     if (computerUse) {
       if (!caps.flags.config || !caps.flags.enable || !caps.flags.disable) throw new Error("computer use exige --config, --enable e --disable");
       if (!effective || effective.pluginKeys === null || effective.mcpKeys === null) throw new Error("computer use exige enumeração verificável de plugins e MCPs efetivos");
-      if (writes) args.push("--config", "sandbox_workspace_write.writable_roots=[]");
       // Codex 0.166 splits dotted override keys even when quoted.
       const safeName = (name: string) => /^[A-Za-z0-9_@-]{1,200}$/.test(name);
       if (![...effective.pluginKeys, ...effective.mcpKeys].every(safeName)) throw new Error("identificador de plugin ou MCP não pode ser isolado com segurança");

@@ -488,7 +488,7 @@ describe("esforço explícito nos executores", () => {
       claude: ["-p", "--output-format", "stream-json", "--verbose", "--json-schema", "<schema>", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob", "--disallowedTools",
         "Bash(claude *)", "Bash(codex *)", "Bash(duo *)", "Bash(npx duo*)", "Bash(npm exec duo*)", "Bash(node *duo-orchestrator*)",
         "Bash(git reset *)", "Bash(git clean *)", "Bash(git stash *)", "Bash(git checkout *)", "Bash(git push *)", "Bash(git commit *)", "--model", "fixed-model"],
-      codex: ["exec", "--json", "--sandbox", "read-only", "--cd", "<cwd>", "--output-schema", "<schema>", "--model", "fixed-model", "--config", "plugins.unified-computer-use@openai-bundled.enabled=false", "-"],
+      codex: ["exec", "--json", "--sandbox", "read-only", "--config", 'approvals_reviewer="user"', "--config", 'approval_policy="never"', "--cd", "<cwd>", "--output-schema", "<schema>", "--model", "fixed-model", "--config", "plugins.unified-computer-use@openai-bundled.enabled=false", "-"],
     };
     for (const p of ["claude", "codex"] as const) {
       for (const patch of [{}, { effort: null }]) {

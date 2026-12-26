@@ -242,6 +242,11 @@ describe("adaptadores (argumentos, sem executar)", () => {
     assert.ok(impl.args.includes("sandbox_workspace_write.network_access=false"));
     assert.ok(impl.args.includes('approvals_reviewer="user"'), "o revisor automático do Codex 0.180.0 aprovaria rede e escrita fora da pasta");
     assert.ok(!impl.args.includes("danger-full-access"));
+    for (const kind of ["review", "implement", "asset"] as const) for (const resumeSessionId of [null, "abc"]) {
+      const { args } = new CodexAdapter().plan({ ...input(kind), resumeSessionId });
+      assert.ok(args.includes('approval_policy="never"') && args.includes('approvals_reviewer="user"'), kind);
+      assert.equal(args.includes("sandbox_workspace_write.writable_roots=[]"), kind !== "review", kind);
+    }
     // formato real de `codex exec resume` 0.157.1: sem --sandbox/--cd; sandbox via -c depois do subcomando
     const resumed = new CodexAdapter().plan({ ...input("implement"), resumeSessionId: "abc" });
     assert.deepEqual(resumed.args.slice(0, 3), ["exec", "resume", "--json"]);

@@ -57,6 +57,7 @@ describe("computer use gates and extension isolation", () => {
       const plan = adapter.plan(input, effective);
       const writePlan = adapter.plan({ ...input, kind: "implement" }, effective);
       assert.ok(writePlan.args.includes("sandbox_workspace_write.writable_roots=[]"));
+      assert.ok(writePlan.args.includes('approvals_reviewer="user"') && !writePlan.args.includes('approval_policy="never"'));
       for (const flag of ["plugins._default.enabled=false", 'plugins.other@market.enabled=false', 'plugins.layer@market.enabled=false', 'plugins.unified-computer-use@openai-bundled.enabled=true', 'mcp_servers.extra.enabled=false', 'mcp_servers.old.enabled=false', "hooks", "plugins"]) assert.ok(plan.args.includes(flag), flag);
       assert.equal(plan.lastMessagePath, null);
       const disabled = plan.args.filter((_, i) => plan.args[i - 1] === "--disable");
