@@ -240,11 +240,13 @@ describe("adaptadores (argumentos, sem executar)", () => {
     const impl = new CodexAdapter().plan(input("implement"));
     assert.equal(impl.args[impl.args.indexOf("--sandbox") + 1], "workspace-write");
     assert.ok(impl.args.includes("sandbox_workspace_write.network_access=false"));
+    assert.ok(impl.args.includes('approvals_reviewer="user"'), "o revisor automático do Codex 0.180.0 aprovaria rede e escrita fora da pasta");
     assert.ok(!impl.args.includes("danger-full-access"));
     // formato real de `codex exec resume` 0.157.1: sem --sandbox/--cd; sandbox via -c depois do subcomando
     const resumed = new CodexAdapter().plan({ ...input("implement"), resumeSessionId: "abc" });
     assert.deepEqual(resumed.args.slice(0, 3), ["exec", "resume", "--json"]);
     assert.ok(resumed.args.includes('sandbox_mode="workspace-write"'));
+    assert.ok(resumed.args.includes('approvals_reviewer="user"'));
     assert.ok(!resumed.args.includes("--sandbox") && !resumed.args.includes("--cd"));
     assert.deepEqual(resumed.args.slice(-2), ["abc", "-"]);
   });

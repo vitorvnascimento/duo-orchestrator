@@ -6,12 +6,14 @@
 
 ### English
 
+- **Security, Codex 0.180.0:** that version lets a reviewer model approve requests that leave the `workspace-write` sandbox. With duo 0.7.6, a Codex executor could write outside its worktree and reach the network. The bridge now forces `approvals_reviewer="user"`, also on resume, and those requests are denied again. Codex 0.179.0 is not affected.
 - Gemini: under heavy load on Windows, `agy` could cut the gate hook before it denied and release a write. The bridge detected it, stopped the executor and did not integrate the result, but the write had already happened in the disposable worktree. `agy`'s cutoff is now 35 s instead of 10 s, after the bridge's own limits: a hook that takes up to about 16 s to start still denies, and past 25 s without a decision the bridge stops the executor. Hooks inside the image subagent do not appear in the stream, so for them only the longer cutoff applies. Checked on macOS; not yet on Windows.
 - `agy` 1.6.3 is verified on macOS (Gemini battery on 2026-12-23, wait probe 30,044 ms). On Windows, 1.6.2 stays refused until the battery passes with the new cutoff.
 - `agy --version` and `--help` now get 30 s instead of 15 s: a loaded Windows PC took 22 s, and the refusal said "unknown version". The message now says that the version could not be read.
 
 ### Português
 
+- **Segurança, Codex 0.180.0:** essa versão deixa um modelo revisor aprovar pedidos que saem do sandbox `workspace-write`. Com o duo 0.7.6, um executor Codex podia gravar fora da worktree e acessar a rede. A ponte agora força `approvals_reviewer="user"`, também ao retomar, e esses pedidos voltam a ser negados. O Codex 0.179.0 não é afetado.
 - Gemini: com o Windows muito carregado, o `agy` podia cortar o hook do gate antes da negação e liberar uma escrita. A ponte detectava, encerrava o executor e não integrava o resultado, mas a escrita já tinha acontecido na worktree descartável. O corte do `agy` agora é de 35 s em vez de 10 s, depois dos limites da própria ponte: um hook que leva até uns 16 s para subir ainda nega, e passados 25 s sem decisão a ponte encerra o executor. Hooks dentro do subagente de imagem não aparecem no stream, então para eles vale só o corte maior. Conferido no macOS; ainda não no Windows.
 - O `agy` 1.6.3 está verificado no macOS (bateria do Gemini em 23/12/2026, sonda de espera 30.044 ms). No Windows, o 1.6.2 segue recusado até a bateria passar com o corte novo.
 - `agy --version` e `--help` agora têm 30 s em vez de 15 s: um PC Windows carregado levou 22 s, e a recusa dizia "versão desconhecida". A mensagem agora diz que não foi possível ler a versão.

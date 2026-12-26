@@ -18,6 +18,7 @@ Environment findings that affect the bridge (and how it handles them):
 - **User hooks and plugins run in the executor.** In Claude, `--setting-sources user` keeps user hooks and plugins (not project ones). In Codex, the bridge uses `--disable hooks --disable plugins` by default because hooks from a plugin (Ruflo) wrote files to the project during a real delegation.
 - **Other coordinators** (Ruflo, OmniRoute, and so on) may be installed. `duo doctor` warns; do not use two autonomous coordinators in the same session. A custom `model_provider` in Codex blocks delegation (subscription-only profile).
 - **`sandbox_workspace_write.network_access=true` in `~/.codex/config.toml`** does not affect the executor: the bridge forces `false`.
+- **Automatic approval review (Codex 0.180.0 and later).** Codex now lets a reviewer model approve requests that leave the `workspace-write` sandbox. With the arguments of duo 0.7.6, the executor wrote outside its folder and reached the network. The bridge now forces `approvals_reviewer="user"`: nobody answers in `codex exec`, so the request is denied. Use duo 0.7.7 or later with Codex 0.180.0.
 - **Broken user hooks** (missing script) appear on the executor's stderr but do not prevent execution.
 
 ## Claude Code 2.1.114 (English)
@@ -202,6 +203,7 @@ Achados de ambiente que afetam a ponte (e como ela lida com eles):
 - **Hooks e plugins do usuário rodam no executor.** No Claude, `--setting-sources user` mantém hooks e plugins do usuário (não os do projeto). No Codex, a ponte usa `--disable hooks --disable plugins` por padrão, porque hooks de um plugin (Ruflo) gravaram arquivos no projeto durante uma delegação real.
 - **Outros coordenadores** (Ruflo, OmniRoute etc.) podem estar instalados. O `duo doctor` avisa; não use dois coordenadores autônomos na mesma sessão. Um `model_provider` customizado no Codex bloqueia a delegação (perfil subscription-only).
 - **`sandbox_workspace_write.network_access=true` no `~/.codex/config.toml`** não afeta o executor: a ponte força `false`.
+- **Revisão automática de aprovações (Codex 0.180.0 em diante).** O Codex agora deixa um modelo revisor aprovar pedidos que saem do sandbox `workspace-write`. Com os argumentos do duo 0.7.6, o executor gravou fora da pasta e acessou a rede. A ponte agora força `approvals_reviewer="user"`: no `codex exec` ninguém responde, então o pedido é negado. Com o Codex 0.180.0, use o duo 0.7.7 ou mais novo.
 - **Hooks quebrados do usuário** (script inexistente) aparecem no stderr do executor, mas não impedem a execução.
 
 ## Claude Code 2.1.114

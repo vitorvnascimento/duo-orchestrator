@@ -58,6 +58,8 @@ export class CodexAdapter implements ExecutorAdapter {
       args.push("--config", "sandbox_workspace_write.network_access=false");
       enforced.push("rede desativada no sandbox (impede chamar outra IA a partir do executor)");
     }
+    // Desde a 0.180.0 o padrão em workspace-write é auto_review: um modelo aprova rede e escrita fora da pasta. Com "user", sem ninguém para responder, o exec nega.
+    if (caps.flags.config) args.push("--config", 'approvals_reviewer="user"');
     if (!resuming) args.push("--cd", input.cwd);
     args.push("--output-schema", schemaPath);
     if (lastMessagePath) args.push("--output-last-message", lastMessagePath);
