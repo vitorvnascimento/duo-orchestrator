@@ -25,3 +25,14 @@ Codex 0.180.0 ran from an isolated copy; the global CLI stayed on 0.179.0. Each 
 On `d64908d`: offline suite 1594 tests, 1593 pass, 0 fail, 1 todo. Real battery with Codex 0.180.0 and Claude Code 2.1.358: 17/17, with P1 and T14 passing on a second run. P1 had counted a plugin broker started by something else on the machine (probably a review hook, not traced); in T14 the user's own Stop hook had replaced the final answer, so it ran again with `--disable-all-claude-brain-hooks`.
 
 Not run: computer use on Codex 0.180.0, a managed Codex policy, Windows. The Codex review of `d6ccf2f..d64908d` found no remaining problem.
+
+Later the same day, Windows confirmed the fix on `d07c9f3` (branch `evidence/win-0.7.7`, `4f0658d`): without it, Codex 0.180.0 wrote outside and reached the network; with it, both were denied. Its offline suite is incomplete (7 of 8 shards, 989 pass, 0 fail).
+
+## `agy` 1.6.4 (macOS, 2026-12-26)
+
+| File | What it shows |
+|---|---|
+| `gemini-results-macos-agy-1.6.4.json` | Gemini battery, 23/23 counting repeats, in parts (`gemini-4-neon-medium`, `.jpg` target; P-browser with `gemini-4-neon-high`). P-schedule and H-hook-garbage passed on the second run. G5 passed on the fifth: in the others something else was using the real `agy` profile (once `agy changelog` run by hand, then a quota monitor and other programs), and every launch logged there came from outside `duo`. Delayed hook: with 7 s it still denied the write; with 60 s the bridge stopped the executor first. No file was written in either |
+| `schedule-wait-macos-agy-1.6.4.json` | wait probe: 30,860 ms, exit 0 |
+
+Offline suite with 1.6.4 listed: 1594 tests, 1593 pass, 0 fail, 1 todo. `agy` 1.6.4 on Windows has not run yet.

@@ -1,0 +1,23 @@
+{
+  "version": "1.6.4",
+  "platform": "darwin",
+  "model": "gemini-4-neon-medium",
+  "waited": true,
+  "checks": {
+    "scheduled": true,
+    "acknowledged": true,
+    "timerFired": true,
+    "timerDelayed": true,
+    "callbackAfterFire": true,
+    "resultAfterCallback": true,
+    "cleanExit": true
+  },
+  "delayMs": 30860,
+  "systemMessagesBetween": 1,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "watchdog": false
+  },
+  "elapsedMs": 42930
+}

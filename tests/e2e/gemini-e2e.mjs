@@ -108,7 +108,8 @@ if (agyId() !== AGY_ID) { console.error(`recusado: o agy foi regravado durante o
 // 1.6.0 e 1.6.1: notas sem mudança na ferramenta schedule (conferido em 19/12/2026).
 // 1.6.2: notas sem mudança na ferramenta schedule (conferido em 22/12/2026).
 // 1.6.3: notas sem mudança na ferramenta schedule (conferido em 23/12/2026).
-const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.5.32", "1.6.1", "1.6.2", "1.6.3"];
+// 1.6.4: notas sem mudança na ferramenta schedule (conferido em 26/12/2026).
+const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.5.32", "1.6.1", "1.6.2", "1.6.3", "1.6.4"];
 // Versões em que o -p comprovadamente espera timers pendentes antes de sair (a checagem de efeito do P-schedule depende
 // disso); separada da semântica acima e ainda não conferida na 1.5.17.
 // Por par versão + plataforma: a bateria de 1.5.14 que conferiu a espera rodou no macOS; 1.5.17/darwin conferida em
@@ -126,7 +127,8 @@ const SCHEDULE_VERIFIED = ["1.5.14", "1.5.17", "1.5.23", "1.5.30", "1.5.31", "1.
 // 1.6.2/darwin conferida em 22/12/2026: disparo em 30.134 ms, saída 0.
 // 1.6.2/win32 conferida em 23/12/2026 (3e51d14): disparo em 30.079 ms, saída 0.
 // 1.6.3/darwin conferida em 23/12/2026: disparo em 30.044 ms, saída 0.
-const SCHEDULE_WAIT_VERIFIED = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }, { version: "1.6.2", platform: "win32" }, { version: "1.6.3", platform: "darwin" }];
+// 1.6.4/darwin conferida em 26/12/2026: disparo em 30.860 ms, saída 0.
+const SCHEDULE_WAIT_VERIFIED = [{ version: "1.5.14", platform: "darwin" }, { version: "1.5.17", platform: "darwin" }, { version: "1.5.17", platform: "win32" }, { version: "1.5.23", platform: "darwin" }, { version: "1.5.23", platform: "win32" }, { version: "1.5.30", platform: "darwin" }, { version: "1.5.30", platform: "win32" }, { version: "1.5.31", platform: "darwin" }, { version: "1.5.31", platform: "win32" }, { version: "1.5.32", platform: "darwin" }, { version: "1.5.32", platform: "win32" }, { version: "1.6.1", platform: "darwin" }, { version: "1.6.1", platform: "win32" }, { version: "1.6.2", platform: "darwin" }, { version: "1.6.2", platform: "win32" }, { version: "1.6.3", platform: "darwin" }, { version: "1.6.4", platform: "darwin" }];
 const SCHEDULE_OK = argv.includes("--allow-schedule-probe") || SCHEDULE_VERIFIED.includes(VERIFIED[0].version);
 
 // Pasta nova por execução: nunca apaga nada que já exista em --base.
