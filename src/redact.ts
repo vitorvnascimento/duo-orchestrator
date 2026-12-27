@@ -21,7 +21,7 @@ const PATTERNS: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
-  /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
+  /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+["']?)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
   new RegExp(String.raw`${quotedHeader("'")}|${quotedHeader('"')}|(authorization[\\"'\x60\s:=,]+${SCHEMES}\s+)[^\r\n]+`, "gi"),
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
@@ -37,6 +37,7 @@ const PATTERNS: RegExp[] = [
 // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
 // Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta. No shell, `\$` é parte da senha.
 const URL_PASSWORD = [
+  /(:\/\/[^\s:/?#"'\\]*:)(?:"[^"\s]*"|'[^'\s]*')[^\s/?#"'\\]*(?=@)/g, // no shell: postgres://user:"senha"@host
   /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
   /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
 ];
@@ -69,7 +70,7 @@ const TOKEN_ENV = new RegExp(String.raw`(TOKEN=(?!=)["'\x60]?)${JOINED_VALUE}`, 
 const TOKEN_FORM = new RegExp(String.raw`((?:(?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =])["']?|["'](?:-[dF]|--(?:data|form)[\w-]{0,20})\\*["']\s*,\s*\\*["'])[\w.-]{0,64}token=|token=(?<=(?<!&)&[\w.-]{0,64}token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])|(?:access|refresh|id)[_-]?token["']?=(?![=>])["'\x60]?))${JOINED_VALUE}`, "gi");
 const COOKIE = /cookie:[^\n]*/gi;
 /** export/env/set com opções e outras atribuições antes: `env -i A='x y' token=…`. */
-const SHELL_SET = /(?<!\S)(?:export|env|set)(?:\s+(?:-\S+|[\w.][\w.-]*=(?:'[^'\n]*'|"[^"\n]*"|\\[^\n]|[^\s'"\\]+)*))+/gi;
+const SHELL_SET = /(?<!\S)(?:export|env|set)(?:\s+(?:-\S+|'[^'\n]*'|"(?:[^"\\\n]+|\\[^\n])*"|[\w.][\w.-]*=(?:'[^'\n]*'|"[^"\n]*"|\\[^\n]|[^\s'"\\]+)*))+/gi;
 const COOKIE_TOKEN = new RegExp(String.raw`(token=)${JOINED_VALUE}`, "gi");
 const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou número: "9x-Yz" não é argumento
 /** Só chamada ou índice completo (token=ler(x); token=tokens[i];) conta como código; o resto é tratado como segredo. */
@@ -302,7 +303,7 @@ function redactJson(text: string): string {
         header = /^value$/i.test(value);
         auth = AUTH_KEY.test(value) ? "key" : auth === "next" && header ? "key" : "";
       } else {
-        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : form ? redact(`-d ${value}`).slice(3) : redact(value);
+        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : form && !isJson(value) ? redact(`-d ${value}`).slice(3) : redact(value);
         form = /^(?:-[dF]|--(?:data|form)[\w-]*)$/.test(value);
         if (auth !== "list") auth = safe === value && /^(?:proxy-)?authorization$/i.test(value) ? "next" : "";
         secret = header = false;

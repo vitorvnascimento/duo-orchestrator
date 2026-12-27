@@ -4,6 +4,9 @@ import { describe, it } from "node:test";
 import { createStreamRedactor, redact, redactDeep } from "../src/redact.js";
 import { sanitizeEventLine } from "../src/adapters/sanitize.js";
 
+/** CPU deste processo: relógio de parede reprovava só porque a máquina estava cheia. */
+const cpuMs = (): number => process.cpuUsage().user / 1000;
+
 describe("formatos adicionais de segredos", () => {
   it("redige Google API keys com exatamente 35 caracteres após AIza", () => {
     const token = `AIza${"aZ09_-".repeat(5)}abcde`;
@@ -101,9 +104,9 @@ describe("formatos adicionais de segredos", () => {
   it("redige 2 MiB de BEGINs sem END em menos de um segundo", () => {
     const line = `-----BEGIN PRIVATE KEY-----\n${"a".repeat(50)}\n`;
     const text = line.repeat(Math.ceil(2 * 1024 * 1024 / line.length));
-    const started = performance.now();
+    const started = cpuMs();
     const output = redact(text);
-    const elapsed = performance.now() - started;
+    const elapsed = cpuMs() - started;
     assert.equal(output, "<redacted>");
     assert.ok(elapsed < 1000, `redação de ${text.length} bytes levou ${elapsed.toFixed(1)} ms`);
   });
@@ -186,9 +189,9 @@ describe("redação por stream", () => {
     const block = `${begin}\n${"a".repeat(50)}\n${end}\n`;
     const text = block.repeat(Math.ceil(1.25 * 1024 * 1024 / block.length));
     const stream = createStreamRedactor();
-    const started = performance.now();
+    const started = cpuMs();
     const output = stream(JSON.stringify({ text }));
-    const elapsed = performance.now() - started;
+    const elapsed = cpuMs() - started;
     assert.ok(!output.includes(begin) && !output.includes(end) && !output.includes("a".repeat(50)));
     assert.ok(elapsed < 1000, `redação de ${text.length} bytes levou ${elapsed.toFixed(1)} ms`);
     assert.equal(stream("público"), "público");
@@ -350,6 +353,13 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["export token=abc\\ FAKEsecret x", "export token=<redacted> x"],
     ["export A=1 token=t7FAKE[2026] x", "export A=1 token=<redacted> x"],
     ["env -i A='x y' token=FAKE(2026) B_token=FAKE(1) cmd", "env -i A='x y' token=<redacted> B_token=<redacted> cmd"],
+    ['export "token=T3mp(2026)"', 'export "token=<redacted>"'],
+    ["env 'token=FAKE[2026]' cmd", "env 'token=<redacted>' cmd"],
+    ['export "A=1" token=FAKE[1] x', 'export "A=1" token=<redacted> x'],
+    ['curl -H "Authorization: Basic "ZmFrZTpmYWtl https://a.test', 'curl -H "Authorization: Basic "<redacted> https://a.test'],
+    ['psql postgres://user:"p&ssFAKE"@host/db', "psql postgres://user:<redacted>@host/db"],
+    ["psql postgres://user:'p&ssFAKE'x@host/db", "psql postgres://user:<redacted>@host/db"],
+    ['{"a":"http://h:80","b":"x@y"}', '{"a":"http://h:80","b":"x@y"}'],
     ["export token=KHQWX", "export token=<redacted>"],
     ["token=KHQWX", "token=<redacted>"],
     ["curl --data-urlencode 'token=abc,defghij' https://a.test/v", "curl --data-urlencode 'token=<redacted>' https://a.test/v"],
@@ -437,6 +447,9 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     const flat = ["Access-Control-Allow-Headers", "Authorization", "Authorization", "Token FAKEFAKE"];
     assert.deepEqual(redactDeep(flat), [...flat.slice(0, 3), "<redacted>"]);
     assert.deepEqual(redactDeep({ scope: ["authorization", "src"] }), { scope: ["authorization", "src"] });
+    // Corpo JSON depois de -d: continua lido como JSON.
+    assert.deepEqual(redactDeep(["-d", '{"password":12345}']), ["-d", '{"password":"<redacted>"}']);
+    assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(["--data", '{"Authorization":["Token fakefake"]}']))), ["--data", '{"Authorization":["<redacted>"]}']);
     const spaced = '{ "n": 12345678901234567890, "a": "b" }';
     assert.equal(redact(spaced), spaced);
     assert.equal(redact(`${"[".repeat(100_000)}token=FAKEFAKE1234`).includes("FAKEFAKE"), false);
@@ -460,17 +473,17 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   it("entrada hostil de 1 MB não trava o redator", () => {
     for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "/a", "/a?", "/a?token=1&", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "token=a(a, ", "token=a(a.", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
       const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
-      const started = performance.now();
+      const started = cpuMs();
       redact(text);
-      const elapsed = performance.now() - started;
+      const elapsed = cpuMs() - started;
       assert.ok(elapsed < 2000, `${piece}: ${elapsed.toFixed(0)} ms`);
     }
     // Aspa seguida de muitos espaços no cabeçalho: já foi quadrático.
-    const start = performance.now();
+    const start = cpuMs();
     redact(`'Authorization: Digest '${" ".repeat(200_000)}`);
     for (const option of ["--data", "--form"]) redact(option + "a".repeat(1024 * 1024));
     redact(`Cookie: ${"token=ler(x); ".repeat(80_000)}`);
-    assert.ok(performance.now() - start < 2000);
+    assert.ok(cpuMs() - start < 2000);
     assert.equal(redact(`password="${"\\\\$".repeat(4 * 1024 * 1024)}"`).length < 100, true);
     // Laço por caractere estouraria a pilha do motor de regex neste tamanho.
     for (const open of ["'Authorization: Digest ", "postgres://u:", "token=", 'password="']) assert.ok(redact(`${open}${"fake".repeat(2 * 1024 * 1024)}@`).length < 100);
