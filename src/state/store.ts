@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, fstatSync, fsyncSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { linkHash } from "../git.js";
 import { duoDir } from "../paths.js";
 import { isPidAlive } from "../adapters/process.js";
 import { redact, redactDeep } from "../redact.js";
@@ -345,7 +346,13 @@ export class Store {
   }
   /** Só o task.json, sem ler nem criar a Chain (o cancelamento não pode depender dela). */
   readTask(runId: string, taskId: string): Task | null {
-    return readJson<Task>(join(this.taskDir(runId, taskId), "task.json"));
+    const task = readJson<Task>(join(this.taskDir(runId, taskId), "task.json"));
+    // Até a 0.7.6 o destino do link ia em texto; agora vai o hash dele. Converte, senão o apply acusa mudança que não houve.
+    const hashes = task?.base?.hashes ?? {};
+    for (const [path, hash] of Object.entries(hashes)) {
+      if (hash?.startsWith("link:") && !/^link:[0-9a-f]{64}$/.test(hash)) hashes[path] = linkHash(hash.slice(5));
+    }
+    return task;
   }
   chainPath(runId: string, chainId: string): string {
     if (!/^run-[a-z0-9-]{6,64}$/.test(runId) || !/^task-[a-z0-9-]{6,64}$/.test(chainId)) throw new Error("identificador de Chain inválido");

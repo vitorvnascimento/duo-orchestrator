@@ -158,11 +158,13 @@ export function dirtyPaths(cwd: string, strict = false): string[] {
   return [...new Set(out)];
 }
 
+/** Só o hash do destino: ele é gravado no task.json e pode conter um segredo. */
+export const linkHash = (target: string): string => `link:${createHash("sha256").update(target).digest("hex")}`;
+
 export function hashPath(abs: string): string | null {
   try {
     const st = lstatSync(abs);
-    // Só o hash do destino: ele é gravado no task.json e pode conter um segredo.
-    if (st.isSymbolicLink()) return `link:${createHash("sha256").update(readlinkSync(abs)).digest("hex")}`;
+    if (st.isSymbolicLink()) return linkHash(readlinkSync(abs));
     if (!st.isFile()) return null;
     return createHash("sha256").update(readFileSync(abs)).digest("hex");
   } catch {

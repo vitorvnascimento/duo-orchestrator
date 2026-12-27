@@ -243,12 +243,20 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["DEPLOY_TOKEN=Abc(9x-Yz!2v", "DEPLOY_TOKEN=<redacted>"],
     ["DEPLOY_TOKEN=hunter(2pass99)", "DEPLOY_TOKEN=<redacted>"],
     ["token=hunter(2pass99", "token=<redacted>"],
+    ["token=Abc(9x-Yz2v)", "token=<redacted>"],
+    ["token=Abc[9x-Yz2v]", "token=<redacted>"],
     ["token=hunter(2pass)99", "token=<redacted>"],
     ["token: hunter2(x9-", "token: <redacted>"],
     ["https://u:p@a.test/?token=abc,defghij&input_tokens=120", "https://u:<redacted>@a.test/?token=<redacted>&input_tokens=120"],
     ["<https://a.test/?token=abc123>", "<https://a.test/?token=<redacted>>"],
     ["GET /cb?token=ab123 HTTP/1.1", "GET /cb?token=<redacted> HTTP/1.1"],
     ["/cb?api_key=abc,defghij&x=1", "/cb?api_key=<redacted>&x=1"],
+    ["export DB_PASSWORD='pB4\\Fs930!aJ6\\'", "export DB_PASSWORD=<redacted>"],
+    ["fetch(\"https://a.test/login?password=7>g4Fx923!&mode=1\")", "fetch(\"https://a.test/login?password=<redacted>&mode=1\")"],
+    ['curl --data "token=7755" https://a.test/verify', 'curl --data "token=<redacted>" https://a.test/verify'],
+    ["Set-Cookie: token=8274; Secure; HttpOnly", "Set-Cookie: token=<redacted>; Secure; HttpOnly"],
+    ["id=42|token=abc123|input_tokens=555|url=https://a.test/v1", "id=42|token=<redacted>|input_tokens=555|url=https://a.test/v1"],
+    ["DEPLOY_TOKEN=abc|def123", "DEPLOY_TOKEN=<redacted>"],
     ["DEPLOY_TOKEN=12345", "DEPLOY_TOKEN=<redacted>"],
     ["mode=on&token=abc", "mode=on&token=<redacted>"],
     ["token=12345&mode=debug", "token=<redacted>&mode=debug"],
@@ -280,6 +288,13 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   it("Digest e AWS4: os parâmetros do cabeçalho saem inteiros", () => {
     for (const text of ['Authorization: Digest username="fake", response="fakefake"', "Authorization: AWS4-HMAC-SHA256 Credential=fake/x, Signature=fakefake"]) {
       for (const out of outputs(text)) assert.doesNotMatch(out, /fake/, out);
+    }
+    for (const q of ["'", '"']) {
+      const inner = q === '"' ? '\\"' : '"';
+      for (const out of outputs(`curl -H ${q}Authorization: Digest username=${inner}fake${inner}, response=${inner}fake12${inner}${q} https://a.test/status`)) {
+        assert.doesNotMatch(out, /fake/);
+        assert.match(out, / https:\/\/a\.test\/status$/);
+      }
     }
   });
 
@@ -324,7 +339,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     for (const text of [
       '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
-      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token=tokens[i+1];", "token=f(g(x, y), 3);", "token=soma(a + b)", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);
@@ -335,7 +350,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   });
 
   it("entrada hostil de 1 MB não trava o redator", () => {
-    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "/a", "/a?", "/a?token=1&", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
+    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "/a", "/a?", "/a?token=1&", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "token=a(a, ", "token=a(a.", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
       const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
       const started = performance.now();
       redact(text);

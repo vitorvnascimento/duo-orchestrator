@@ -520,5 +520,9 @@ it("link simbólico chamado get-token: o patch que o troca é aplicado, e o dest
   assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
   const saved = new Store(s.root).findTask(String(out.summary.taskId))!;
   assert.match(saved.base!.hashes["src/get-token"]!, /^link:[0-9a-f]{64}$/);
+  // Registro da 0.7.6: o destino em texto continua comparável.
+  const file = join(new Store(s.root).taskDir(saved.runId!, saved.taskId), "task.json");
+  writeFileSync(file, readFileSync(file, "utf8").replace(saved.base!.hashes["src/get-token"]!, "link:app.ts"));
+  assert.equal(new Store(s.root).findTask(saved.taskId)!.base!.hashes["src/get-token"], saved.base!.hashes["src/get-token"]);
   assert.equal(applyTask(s.root, saved.taskId).ok, true);
 });
