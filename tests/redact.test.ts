@@ -240,6 +240,21 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["DEPLOY_TOKEN=foo&barabcd", "DEPLOY_TOKEN=<redacted>"],
     ["DEPLOY_TOKEN=fakefake&barabcd fim", "DEPLOY_TOKEN=<redacted> fim"],
     ["token=ler();token=fake1234", "token=ler();token=<redacted>"],
+    ["DEPLOY_TOKEN=Abc(9x-Yz!2v", "DEPLOY_TOKEN=<redacted>"],
+    ["DEPLOY_TOKEN=hunter(2pass99)", "DEPLOY_TOKEN=<redacted>"],
+    ["token=hunter(2pass99", "token=<redacted>"],
+    ["token=hunter(2pass)99", "token=<redacted>"],
+    ["token: hunter2(x9-", "token: <redacted>"],
+    ["token=12345&mode=debug", "token=<redacted>&mode=debug"],
+    ["https://a.test/?token=abc123&mode=", "https://a.test/?token=<redacted>&mode="],
+    ["https://a.test/?token=1&filter[active]=true", "https://a.test/?token=<redacted>&filter[active]=true"],
+    ["https://a.test/?token=abc'FAKE123&mode=debug", "https://a.test/?token=<redacted>&mode=debug"],
+    ["fetch('https://a.test/?token=abc123', 'b')", "fetch('https://a.test/?token=<redacted>', 'b')"],
+    ["https:\\/\\/a.test\\/?token=abc123&x=1", "https:\\/\\/a.test\\/?token=<redacted>&x=1"],
+    ["true&&DB_PASSWORD=abc123#FAKE123 printenv", "true&&DB_PASSWORD=<redacted> printenv"],
+    ["Cookie: token=abc'FAKE123; mode=dark", "Cookie: token=<redacted>; mode=dark"],
+    ["'token=abc123' fim", "'token=<redacted>' fim"],
+    ["const db = 'postgres://user:abc\\'FAKE123@host/db';", "const db = 'postgres://user:<redacted>@host/db';"],
     ["redis://:fake@host:6379 e https://u:fa@ke@h/x", "redis://:<redacted>@host:6379 e https://u:<redacted>@h/x"],
   ];
   for (const [text, expected] of cases) {
@@ -288,6 +303,9 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     assert.equal(redact('"Authorization: Digest username=fake1234"'), '"Authorization: <redacted> <redacted>"');
     assert.equal(redact(`${"[".repeat(10_000)}{"token":12345678}${"]".repeat(10_000)}`), `${"[".repeat(10_000)}{"token":"<redacted>"}${"]".repeat(10_000)}`);
     assert.doesNotMatch(redact('log: {"Authorization":["Basic YWI\\/OkZBS0V0ZXN0aW5nMTIzNA=="]}'), /ZBS0V/);
+    const flat = ["Access-Control-Allow-Headers", "Authorization", "Authorization", "Token FAKEFAKE"];
+    assert.deepEqual(redactDeep(flat), [...flat.slice(0, 3), "<redacted>"]);
+    assert.deepEqual(redactDeep({ scope: ["authorization", "src"] }), { scope: ["authorization", "src"] });
     const spaced = '{ "n": 12345678901234567890, "a": "b" }';
     assert.equal(redact(spaced), spaced);
     assert.equal(redact(`${"[".repeat(100_000)}token=FAKEFAKE1234`).includes("FAKEFAKE"), false);
@@ -298,7 +316,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     for (const text of [
       '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
-      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "fetch('http://host:80')",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token = decodeBase64(a + b)", "token=ler('x')", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);
@@ -309,7 +327,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   });
 
   it("entrada hostil de 1 MB não trava o redator", () => {
-    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/"]) {
+    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
       const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
       const started = performance.now();
       redact(text);

@@ -508,5 +508,5 @@ it("destino de link simbólico com segredo continua redigido no registro", () =>
   const hashes = { "src/get-token": "a".repeat(64), "libs/token": `repo:${"b".repeat(40)}:${"c".repeat(40)}`, atalho: "link:/tmp/token=fakefake", "atalho-token": "link:/tmp/password=fakefake", sumiu: null };
   store.saveTask({ taskId, runId, base: { head: null, snapshot: null, dirtyInScope: [], hashes }, invocations: 0 } as unknown as Task);
   const saved = JSON.parse(readFileSync(join(store.taskDir(runId, taskId), "task.json"), "utf8")) as Task;
-  assert.deepEqual(saved.base!.hashes, { ...hashes, atalho: "link:/tmp/token=<redacted>", "atalho-token": "link:/tmp/password=<redacted>" });
+  assert.deepEqual(saved.base!.hashes, { ...hashes, atalho: "link:/tmp/token=<redacted>", "atalho-token": "<redacted>" });
 });
