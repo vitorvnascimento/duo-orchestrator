@@ -2,7 +2,7 @@
 
 **English** · [Português](#português)
 
-## Unreleased
+## 0.7.7 — 2026-12-27
 
 ### English
 
