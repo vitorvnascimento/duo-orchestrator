@@ -1,6 +1,11 @@
 // Redação de segredos antes de qualquer persistência (logs, artefatos, telemetria).
 const ASSIGNED_NAME = "(?:(?:api|access|secret|private)[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|password|authorization)";
 const SECRET_NAME = `(?:${ASSIGNED_NAME}|token)`;
+// Cabeçalho de vários parâmetros entre aspas: até a aspa que o abriu ('Authorization: Digest …' ou Authorization="Digest …").
+// Aspa depois de "=", colada em texto ou seguida de outro parâmetro é interna: na dúvida, continua redigindo.
+const quotedHeader = (q: string): RegExp => new RegExp(
+  String.raw`((?:(?<=${q}(?:proxy-)?)authorization\s*:\s*|authorization["']?\s*[:=]\s*${q})(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?!<redacted>)`
+  + String.raw`[^${q}\\\r\n]*(?:(?:\\.|(?<==)${q}|${q}(?=[\w"'\\]|[ \t]*(?:,[ \t]*)?[\w-]+=))[^${q}\\\r\n]*)*`, "gi");
 const PATTERNS: RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g,
   /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
@@ -13,10 +18,8 @@ const PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
   /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
-  // Vários parâmetros: até a aspa que abriu o cabeçalho (curl -H '…' url).
-  // Aspa depois de "=", colada em texto ou seguida de outro parâmetro é interna: na dúvida, continua redigindo.
-  /((?<='(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?:[^'\\\r\n]|\\.|(?<==)'|'(?=[\w"'\\]|[ \t]*(?:,[ \t]*)?[\w-]+=))+/gi,
-  /((?<="(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?:[^"\\\r\n]|\\.|(?<==)"|"(?=[\w"'\\]|[ \t]*(?:,[ \t]*)?[\w-]+=))+/gi,
+  quotedHeader("'"),
+  quotedHeader('"'),
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
   new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
@@ -31,17 +34,17 @@ const PATTERNS: RegExp[] = [
 ];
 
 // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
-// Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta.
+// Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta. No shell, `\$` é parte da senha.
 const URL_PASSWORD = [
-  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]+(?=@)/g,
-  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\'[^\s/?#"'\\]*)*(?=@)/g,
+  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
+  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
 ];
 const URL_TEXT = [
   /(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s"`\\]*(?:\\\/[^\s"`\\]*)*/g,
   /(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s"'`\\]*(?:\\\/[^\s"'`\\]*)*/g,
   /(?<![\w.%~/-])\/[\w.%~/-]*\?[^\s"'`\\]*/g, // relativa: GET /cb?token=…
 ];
-const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|otp|passwd|pwd|passphrase|pin|sig|signature)=)(<redacted>(?=[&#>]|$)|[^&#]*[^&#>])`, "gi");
+const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|otp|passwd|pwd|passphrase|pin|sig|signature)=)(?!["'\x60])(<redacted>(?=[&#>]|$)|[^&#]*[^&#>])`, "gi");
 const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 
 // Valor colado em `token=`. "&", ";" e "|" só terminam quando vem outro parâmetro; apóstrofo, quando não vem letra depois.
@@ -56,7 +59,12 @@ const CODE = String.raw`[A-Za-z_$][\w$.]*(?:\(["'\x60]|(?:\((?:${ARG}(?:(?:,\s?|
 const TOKEN_JOINED = new RegExp(String.raw`(token["']?(?:=(?![=>]|<redacted>[&#>]|${CODE})["'\x60]?|\s*[:=]\s*["'\x60]))${JOINED_VALUE}`, "gi");
 const TOKEN_LOOSE = /(token["']?\s*[:=](?![=>])\s*)(?![A-Za-z_$][\w$.]*(?:\([^\n]{0,200}\)|\([ \t]*$|\[[^\s\]]{0,200}\]))([^"'`\s,;&|<>(){}[\]\\]+(?:(?:\\\/|'(?=\w))[^"'`\s,;&|<>(){}[\]\\]*)*(?:[([][^\s"'`]*)?)/gim;
 /** Contagem de uso no singular (input_token: 120) não é credencial; no plural, nem casa com `token`. */
-const USAGE_COUNT = /(?:input|output|total|prompt|completion|reasoning|cached?|max)[_-]?token$/i;
+const USAGE_COUNT = "(?<![\\w-])(?:input|output|total|prompt|completion|reasoning|cached|max)(?:[_-]t|T)oken"; // INPUT_TOKEN=… é variável de ambiente
+const COUNT_KEY = new RegExp(`${USAGE_COUNT}$`);
+const COUNT_ASSIGNED = new RegExp(String.raw`${USAGE_COUNT}\\*["']?\s*[:=]\s*\\*["']?\d+[)\]};.]*$`);
+const isCount = (match: string, offset: number, whole: string): boolean => COUNT_ASSIGNED.test(whole.slice(Math.max(0, offset - 16), offset) + match);
+/** Antes de `token=`: query, aspas, argumento de formulário do curl ou cookie. É atribuição explícita, não código. */
+const EXPLICIT = /(?:[?&"'`]|(?:^|\s)(?:-d|-F|--data[\w-]*|--form[\w-]*)[ =]?|cookie:[^\n]*)[\w.-]*$/i;
 /** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd): não é o segredo. */
 const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;]*$/;
 
@@ -65,17 +73,16 @@ const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\
  * formulário) sai tudo. shortcut: com espaço ou dois-pontos (`token: valor`), só valor com dígito ou com 24+ caracteres seguidos sem ponto.
  */
 function redactTokens(text: string): string {
-  const isCount = (value: string, offset: number, whole: string): boolean => /^\d+$/.test(value) && USAGE_COUNT.test(`${whole.slice(Math.max(0, offset - 16), offset)}token`);
   const joined = (match: string, prefix: string, value: string, offset: number, whole: string): string => {
     // Variável de ambiente e parâmetro de query ou formulário são atribuições explícitas: sai até valor curto.
-    const explicit = prefix.startsWith("TOKEN=") || whole[offset + match.length] === "&" || /[?&"'`][\w.-]*$/.test(whole.slice(Math.max(0, offset - 64), offset));
-    return !value || (value.length < 6 && !explicit && !/\d/.test(value)) || REFERENCE.test(value) || isCount(value, offset, whole) ? match : `${prefix}<redacted>`;
+    const explicit = prefix.startsWith("TOKEN=") || whole[offset + match.length] === "&" || EXPLICIT.test(whole.slice(Math.max(0, offset - 200), offset));
+    return !value || (value.length < 6 && !explicit && !/\d/.test(value)) || REFERENCE.test(value) || isCount(match, offset, whole) ? match : `${prefix}<redacted>`;
   };
   return text
     .replace(TOKEN_ENV, joined)
     .replace(TOKEN_JOINED, joined)
     .replace(TOKEN_LOOSE, (match, prefix: string, value: string, offset: number, whole: string) =>
-      !REFERENCE.test(value) && !isCount(value, offset, whole) && value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match);
+      !REFERENCE.test(value) && !isCount(match, offset, whole) && value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match);
 }
 
 const SECRET_ENV_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
@@ -215,11 +222,11 @@ function redactJson(text: string): string {
       if (text[after] === ":") {
         safe = redact(value);
         secret = SECRET_KEY.test(value);
-        count = USAGE_COUNT.test(value);
+        count = COUNT_KEY.test(value);
         header = /^value$/i.test(value);
         auth = AUTH_KEY.test(value) ? "key" : auth === "next" && header ? "key" : "";
       } else {
-        safe = value && (secret || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : redact(value);
+        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : redact(value);
         if (auth !== "list") auth = safe === value && /^(?:proxy-)?authorization$/i.test(value) ? "next" : "";
         secret = header = false;
       }
@@ -228,6 +235,7 @@ function redactJson(text: string): string {
       const start = i;
       while (/[-+.\deE]/.test(text[i + 1] ?? "")) i++;
       if (secret && !count) put(start, i + 1, "<redacted>");
+      else if (secretEnvValues().includes(text.slice(start, i + 1))) put(start, i + 1, "<redacted:env>");
     } else if (/[[\]{}]/.test(c)) {
       auth = c === "[" && auth === "key" ? "list" : "";
       secret = header = false;
@@ -253,20 +261,35 @@ function isJson(text: string): boolean {
 export function redact(text: string): string {
   let out = text;
   for (const value of secretEnvValues()) {
+    // Só dígitos num JSON: a marca sem aspas o invalidaria; redactJson troca o número inteiro.
+    if (/^\d+$/.test(value) && isJson(out)) continue;
     out = out.split(value).join("<redacted:env>");
   }
   out = redactPrivateKeys(out);
   if (isJson(out)) return redactJson(out);
+  try {
+    return redactText(out);
+  } catch (error) {
+    // Um valor de vários MB cheio de escapes estoura a pilha do motor de regex: some o texto inteiro, nunca vaza nem derruba a tarefa.
+    if (error instanceof RangeError) return "<redacted>";
+    throw error;
+  }
+}
+
+function redactText(text: string): string {
+  let out = text;
   for (const re of URL_PASSWORD) out = out.replace(re, "$1<redacted>");
   for (const re of URL_TEXT) {
-    out = out.replace(re, (url) => url.replace(QUERY, (match, prefix: string, value: string) => (REFERENCE.test(value) ? match : `${prefix}<redacted>`)));
+    out = out.replace(re, (url) => url.replace(QUERY, (match, prefix: string, value: string, at: number, whole: string) => (REFERENCE.test(value) || isCount(match, at, whole) ? match : `${prefix}<redacted>`)));
   }
   // Credencial Basic é sempre usuário:senha em base64; assim "Basic authentication" fica.
   out = out.replace(BASIC, (match, prefix: string, value: string) => (Buffer.from(value.replaceAll("\\", ""), "base64").includes(":") ? `${prefix}<redacted>` : match));
   for (const re of PATTERNS) {
-    out = out.replace(re, (match, prefix?: unknown) =>
-      typeof prefix === "string" && match.startsWith(prefix) ? `${prefix}<redacted>` : "<redacted>",
-    );
+    out = out.replace(re, (match: string, ...args: unknown[]) => {
+      const prefix = args[0];
+      if (typeof prefix !== "string" || !match.startsWith(prefix)) return "<redacted>";
+      return isCount(match, args.at(-2) as number, args.at(-1) as string) ? match : `${prefix}<redacted>`;
+    });
   }
   return redactTokens(out);
 }

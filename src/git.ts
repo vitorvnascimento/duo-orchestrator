@@ -159,7 +159,7 @@ export function dirtyPaths(cwd: string, strict = false): string[] {
 }
 
 /** Só o hash do destino: ele é gravado no task.json e pode conter um segredo. */
-export const linkHash = (target: string): string => `link:${createHash("sha256").update(target).digest("hex")}`;
+export const linkHash = (target: string): string => `link-sha256:${createHash("sha256").update(target).digest("hex")}`;
 
 export function hashPath(abs: string): string | null {
   try {

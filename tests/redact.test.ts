@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { createStreamRedactor, redact, redactDeep } from "../src/redact.js";
@@ -261,6 +262,12 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["https://a.test/?api_key=fake1234&user=alice&passwd=S3nhaFalsa", "https://a.test/?api_key=<redacted>&user=alice&passwd=<redacted>"],
     ["curl -d 'token=KHQWX' https://a.test/verify", "curl -d 'token=<redacted>' https://a.test/verify"],
     ['log: {"Authorization":"Digest username=\\"fake\\"","url":"https://a.test/","input_tokens":411}', 'log: {"Authorization":"<redacted>","url":"https://a.test/","input_tokens":411}'],
+    ["curl https://a.test/login?password='my password123'", "curl https://a.test/login?password=<redacted>"],
+    ["curl -d token=KHQWX https://a.test/verify", "curl -d token=<redacted> https://a.test/verify"],
+    ["Set-Cookie: token=KHQWX; Path=/; HttpOnly", "Set-Cookie: token=<redacted>; Path=/; HttpOnly"],
+    [String.raw`export DATABASE_URL="postgres://alice:pa\$sw0rd@db.test/app"`, 'export DATABASE_URL="postgres://alice:<redacted>@db.test/app"'],
+    ["INPUT_TOKEN=48291345", "INPUT_TOKEN=<redacted>"],
+    ["user_input_token=48291345", "user_input_token=<redacted>"],
     ["DEPLOY_TOKEN=12345", "DEPLOY_TOKEN=<redacted>"],
     ["mode=on&token=abc", "mode=on&token=<redacted>"],
     ["token=12345&mode=debug", "token=<redacted>&mode=debug"],
@@ -299,6 +306,8 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
       String.raw`'Authorization: Digest username='\''fake'\'', response='\''fake12'\'''`,
       `"Authorization: Digest username="fake", realm="", response="fake12""`,
       `'Authorization: Digest username='fake', response='fake12''`,
+      `Authorization="Digest username="fake", response="fake12""`,
+      String.raw`Authorization='Digest username='\''fake'\'', response='\''fake12'\'''`,
     ]) {
       for (const out of outputs(`curl -H ${header} https://a.test/status`)) assert.doesNotMatch(out, /fake/, out);
     }
@@ -350,14 +359,14 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
 
   it("não apaga contagem de uso, URL sem senha nem código comum", () => {
     for (const text of [
-      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
+      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "Usage(input_token=120, output_token=54)", "https://a.test/cost?input_token=120&output_token=54", 'log: "input_token":"120", x', "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
       "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token=tokens[i+1];", "token=f(g(x, y), 3);", "token=soma(a + b)", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);
     }
-    const usage = { input_token: 120, total_token: 174, input_tokens: 1234, max_tokens: 4096, usage: { cache_read_input_tokens: 987654321, tokens: 12 } };
+    const usage = { output_token: "54", input_token: 120, total_token: 174, input_tokens: 1234, max_tokens: 4096, usage: { cache_read_input_tokens: 987654321, tokens: 12 } };
     assert.deepEqual(redactDeep(usage), usage);
     assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(usage))), usage);
   });
@@ -373,6 +382,9 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     // Aspa seguida de muitos espaços no cabeçalho: já foi quadrático.
     const start = performance.now();
     redact(`'Authorization: Digest '${" ".repeat(200_000)}`);
+    assert.equal(redact(`password="${"\\\\$".repeat(4 * 1024 * 1024)}"`).length < 100, true);
+    // Laço por caractere estouraria a pilha do motor de regex neste tamanho.
+    for (const open of ["'Authorization: Digest ", "postgres://u:", "token=", 'password="']) assert.ok(redact(`${open}${"fake".repeat(2 * 1024 * 1024)}@`).length < 100);
     assert.ok(performance.now() - start < 2000);
   });
 });
@@ -418,4 +430,14 @@ describe("eventos do gemini", () => {
     const out = sanitizeEventLine("gemini", line, (l) => l.replaceAll("step_update", "renomeado"));
     assert.doesNotMatch(out, /FATIA-PRIVADA/);
   });
+});
+
+it("segredo só de dígitos no ambiente sai do JSON sem invalidá-lo", () => {
+  const code = `import(${JSON.stringify(new URL("../src/redact.js", import.meta.url).href)}).then(({ redact, createStreamRedactor }) => {
+    const text = '{"id":12345678,"note":"x 12345678","n":123456789}';
+    console.log(JSON.stringify([redact(text), createStreamRedactor()(text)].map((out) => JSON.parse(out))));
+  })`;
+  const { stdout } = spawnSync(process.execPath, ["-e", code], { env: { ...process.env, DEMO_TOKEN: "12345678" }, encoding: "utf8" });
+  const safe = { id: "<redacted:env>", note: "x <redacted:env>", n: 123456789 };
+  assert.deepEqual(JSON.parse(stdout), [safe, safe]);
 });

@@ -318,7 +318,7 @@ export class Store {
     // Só volta o que é comprovadamente hash (registro antigo pode ter `link:<destino>` em texto).
     if (safe.base) {
       for (const [path, hash] of Object.entries(task.base?.hashes ?? {})) {
-        if (hash && /^(?:(?:link:)?[0-9a-f]{64}|repo:[0-9a-f]*:[0-9a-f]*|unreadable)$/.test(hash)) safe.base.hashes[redact(path)] = hash;
+        if (hash && /^(?:(?:link-sha256:)?[0-9a-f]{64}|repo:[0-9a-f]*:[0-9a-f]*|unreadable)$/.test(hash)) safe.base.hashes[redact(path)] = hash;
       }
     }
     writeJsonAtomic(join(this.taskDir(task.runId, task.taskId), "task.json"), safe);
@@ -350,7 +350,7 @@ export class Store {
     // Até a 0.7.6 o destino do link ia em texto; agora vai o hash dele. Converte, senão o apply acusa mudança que não houve.
     const hashes = task?.base?.hashes ?? {};
     for (const [path, hash] of Object.entries(hashes)) {
-      if (hash?.startsWith("link:") && !/^link:[0-9a-f]{64}$/.test(hash)) hashes[path] = linkHash(hash.slice(5));
+      if (hash?.startsWith("link:")) hashes[path] = linkHash(hash.slice(5));
     }
     return task;
   }

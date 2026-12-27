@@ -505,7 +505,7 @@ it("arquivo chamado get-token mantém o hash no registro e o patch dele é aplic
 it("destino de link simbólico com segredo continua redigido no registro", () => {
   s = makeSandbox();
   const store = new Store(s.root), taskId = "task-20261226000000-abcdef", runId = "run-20261226000000-abcdef";
-  const hashes = { "src/get-token": "a".repeat(64), "libs/token": `repo:${"b".repeat(40)}:${"c".repeat(40)}`, "src/link-token": `link:${"d".repeat(64)}`, atalho: "link:/tmp/token=fakefake", "atalho-token": "link:/tmp/password=fakefake", sumiu: null };
+  const hashes = { "src/get-token": "a".repeat(64), "libs/token": `repo:${"b".repeat(40)}:${"c".repeat(40)}`, "src/link-token": `link-sha256:${"d".repeat(64)}`, atalho: "link:/tmp/token=fakefake", "atalho-token": "link:/tmp/password=fakefake", sumiu: null };
   store.saveTask({ taskId, runId, base: { head: null, snapshot: null, dirtyInScope: [], hashes }, invocations: 0 } as unknown as Task);
   const saved = JSON.parse(readFileSync(join(store.taskDir(runId, taskId), "task.json"), "utf8")) as Task;
   assert.deepEqual(saved.base!.hashes, { ...hashes, atalho: "link:/tmp/token=<redacted>", "atalho-token": "<redacted>" });
@@ -515,11 +515,11 @@ it("link simbólico chamado get-token: o patch que o troca é aplicado, e o dest
   s = makeSandbox();
   symlinkSync("app.ts", join(s.root, "src/get-token"));
   s.git("add", "."); s.git("commit", "-qm", "link");
-  assert.match(captureState(s.root, ["src/get-token"]).hashes["src/get-token"]!, /^link:[0-9a-f]{64}$/);
+  assert.match(captureState(s.root, ["src/get-token"]).hashes["src/get-token"]!, /^link-sha256:[0-9a-f]{64}$/);
   const out = await run(baseRequest("claude", { isolation: "worktree", scope: { allowedPaths: ["src/"] }, acceptance: accept("0") }), { FAKE_WRITE: JSON.stringify({ "src/app.ts": "export const app = 2;\n" }) });
   assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
   const saved = new Store(s.root).findTask(String(out.summary.taskId))!;
-  assert.match(saved.base!.hashes["src/get-token"]!, /^link:[0-9a-f]{64}$/);
+  assert.match(saved.base!.hashes["src/get-token"]!, /^link-sha256:[0-9a-f]{64}$/);
   // Registro da 0.7.6: o destino em texto continua comparável.
   const file = join(new Store(s.root).taskDir(saved.runId!, saved.taskId), "task.json");
   writeFileSync(file, readFileSync(file, "utf8").replace(saved.base!.hashes["src/get-token"]!, "link:app.ts"));
