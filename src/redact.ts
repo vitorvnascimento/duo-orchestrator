@@ -1,5 +1,6 @@
 // Redação de segredos antes de qualquer persistência (logs, artefatos, telemetria).
-const SECRET_NAME = "(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|password|authorization)";
+const ASSIGNED_NAME = "(?:(?:api|access|secret|private)[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|secret|password|authorization)";
+const SECRET_NAME = `(?:${ASSIGNED_NAME}|token)`;
 const PATTERNS: RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g,
   /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
@@ -11,12 +12,20 @@ const PATTERNS: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
+  /(authorization[\\"'\s:=,]+(?:Basic|Token)\s+)[^\s"',}\\]{4,}/gi,
+  // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
+  /(:\/\/[^\s:/?#@"'\\<>]*:)[^\s/?#"'\\<>]+(?=@)/g,
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
   new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}'?\s*[:=]\s*')(?!')[^'\\\n]*(?:\\.[^'\\\n]*)*(?=')`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
-  new RegExp(String.raw`("?${SECRET_NAME}"?\s*[:=]\s*"?)[^"\s,}\\]{6,}`, "gi"),
+  new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)[^"\s,}\\]{6,}`, "gi"),
+  // `token` sem aspas é comum em código, e o request.json redigido é relido na retomada. Colado (`token=valor`, env e
+  // query) ou com aspas sem fechar, sai tudo, menos referência ($TOKEN) e operador (==, =>).
+  /(token["']?(?:=["']?|\s*[:=]\s*["']))(?!\$[A-Za-z_{(]|[<>{([=])[^"'\s,}\\]{6,}/gi,
+  // shortcut: com espaço ou dois-pontos, só valor com dígito ou de 24+ caracteres; `token: palavra` curta passa.
+  /(token["']?\s*[:=]\s*)(?:(?=[\w.~+/%-]*\d)[\w.~+/%-]{8,}={0,2}|[\w-]{24,})(?![\w.~+/%=([-])/gi,
 ];
 
 const SECRET_ENV_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;

@@ -194,6 +194,69 @@ describe("redação por stream", () => {
   });
 });
 
+describe("credenciais em cabeçalho, variável, token e URL", () => {
+  // Valores falsos. Cada caso passa pelas três entradas do redator, inclusive como texto puro no stream.
+  const outputs = (text: string): string[] => [
+    redact(text),
+    redactDeep({ text }).text,
+    (JSON.parse(createStreamRedactor()(JSON.stringify({ text }))) as { text: string }).text,
+    createStreamRedactor()(`log ${text}`).slice(4),
+  ];
+  const cases: Array<[string, string]> = [
+    ["Authorization: Basic ZmFrZXVzZXI6ZmFrZXBhc3M=", "Authorization: Basic <redacted>"],
+    ["curl -H 'Authorization: Basic ZmFrZTpmYWtl' x", "curl -H 'Authorization: Basic <redacted>' x"],
+    ["headers.set('Authorization', 'Basic ZmFrZTpmYWtl')", "headers.set('Authorization', 'Basic <redacted>')"],
+    ["AWS_SECRET_ACCESS_KEY=FAKEfake/FAKE+fake1234", "AWS_SECRET_ACCESS_KEY=<redacted>"],
+    ["SECRET_KEY=fakefakefake", "SECRET_KEY=<redacted>"],
+    ["token=FAKEFAKEFAKE12345678", "token=<redacted>"],
+    ["GITLAB_TOKEN=fakefakefake fim", "GITLAB_TOKEN=<redacted> fim"],
+    ["token: FAKEFAKEFAKE12345678", "token: <redacted>"],
+    ["sessionToken = fake-fake-1234==", "sessionToken = <redacted>"],
+    ['"token":"FAKEFAKEFAKE12345678"', '"token":"<redacted>"'],
+    ['"token": "fake fake"', '"token": "<redacted>"'],
+    ["{\\\"token\\\":\\\"FAKEFAKE1234\\\"}", "{\\\"token\\\":\\\"<redacted>\\\"}"],
+    ["postgres://user:FAKEPASS123@host/db", "postgres://user:<redacted>@host/db"],
+    ["redis://:fake@host:6379 e https://u:fa@ke@h/x", "redis://:<redacted>@host:6379 e https://u:<redacted>@h/x"],
+  ];
+  for (const [text, expected] of cases) {
+    it(`redige ${text}`, () => {
+      for (const out of outputs(text)) assert.equal(out, expected);
+      for (const out of outputs(expected)) assert.equal(out, expected, "redigir de novo não muda nada");
+    });
+  }
+
+  it("redige o valor de chaves token e access key em objetos", () => {
+    const value = { token: "fake", authToken: "fake", AWS_SECRET_ACCESS_KEY: "fake", fim: 1 };
+    const expected = { token: "<redacted>", authToken: "<redacted>", AWS_SECRET_ACCESS_KEY: "<redacted>", fim: 1 };
+    assert.deepEqual(redactDeep(value), expected);
+    assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(value))), expected);
+  });
+
+  it("não apaga contagem de uso, URL sem senha nem código comum", () => {
+    for (const text of [
+      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
+      "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}",
+      "Basic authentication", "Authorization: Basic",
+    ]) {
+      for (const out of outputs(text)) assert.equal(out, text);
+    }
+    const usage = { input_tokens: 1234, max_tokens: 4096, usage: { cache_read_input_tokens: 987654321, tokens: 12 } };
+    assert.deepEqual(redactDeep(usage), usage);
+    assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(usage))), usage);
+  });
+
+  it("entrada hostil de 1 MB não trava o redator", () => {
+    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   "]) {
+      const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
+      const started = performance.now();
+      redact(text);
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 2000, `${piece}: ${elapsed.toFixed(0)} ms`);
+    }
+  });
+});
+
 describe("eventos do gemini", () => {
   it("text_delta vira só o tamanho: uma chave partida entre eventos nunca fica recuperável no log", () => {
     const step = (text_delta: string, state = "ACTIVE") => JSON.stringify({ event: "step_update", step_update: { conversation_id: "c", step_index: 1, state, step_type: "agent_response", text_delta } });
