@@ -50,22 +50,26 @@ const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|${Q
 const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 
 const COUNT_KEY = new RegExp(`${USAGE_COUNT}$`);
+/** O que pode vir depois de uma contagem sem aspas: fim, espaço, aspa que fecha ou separador seguido de outro campo. 1234,abc não é contagem. */
+const COUNT_END = String.raw`\.?(?:\s|$)|\\*["'](?!\w)|[)\]}]+(?:[\s,;."'\\]|$)|#[a-z-]{0,20}(?:["'\s]|$)|[,;&|](?:$|[\s"'\\{[]|[\w.-]{1,64}\\*["']?\s*[:=])`;
 /** Contagem inteira (input_token=120, "input_token": "120/4096"). As regras leem `tokex` no lugar: o nome não casa, e as posições não mudam. */
-const COUNT = new RegExp(String.raw`(${USAGE_COUNT.slice(0, -1)})n(\\*["']?\s*[:=]\s*\\*["']?\d+(?:\/\d+)?(?=[)\]};,&|\s"'\\]|\.?(?:[\s"']|$)))`, "g");
+const COUNT = new RegExp(String.raw`(${USAGE_COUNT.slice(0, -1)})n(\\*["']?\s*[:=]\s*(?:(\\*["'])\d+(?:\/\d+)?\3|\d+(?:\/\d+)?(?=${COUNT_END})))`, "g");
 /** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd), ${{ secrets.X }}): não é o segredo. */
 const REFERENCE = /^(?:\$\{\{$|\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;,]*(?:&[\w.-]+=.*)?$/;
 
 // `token` sem aspas é comum em código, e o request.json redigido é relido na retomada. Colado (`token=valor`) sai tudo até o
 // espaço ou a aspa, junto com o que estiver colado depois. shortcut: com espaço ou dois-pontos (`token: valor`), só valor com
 // dígito ou com 24+ caracteres seguidos sem ponto.
-const JOINED_VALUE = String.raw`([^"'\x60\s\\]*(?:(?:\\+(?:[^\s"'\x60\\]|["'\x60](?=\w))|'(?=\w))[^"'\x60\s\\]*)*)`; // escape faz parte; `\"` antes de pontuação fecha a string do JSON
+const JOINED_VALUE = String.raw`([^"'\x60\s\\]*(?:(?:\\+(?:[^\r\n"'\x60\\]|["'\x60](?=[^,}\]:\s\\)]|,\w))|'(?=\w))[^"'\x60\s\\]*)*)`; // escape faz parte; `\"` antes de pontuação fecha a string do JSON
 const GLUED = new RegExp(JOINED_VALUE, "y");
 /** Antes de `token=`: query, aspas, argumento de formulário do curl ou cookie. É atribuição explícita, não código. */
 const EXPLICIT = /(?:[?&"'`]|(?:^|\s)(?:-d|-F|--data[\w-]*|--form[\w-]*)[ =]?|(?:export|env|set)\s+|cookie:[^\n]*)[\w.-]*$/i;
 /** Variável de ambiente (DEPLOY_TOKEN=…), argumento de formulário do curl e cookie: nunca é código. */
 const TOKEN_ENV = new RegExp(String.raw`(TOKEN=(?!=)["'\x60]?)${JOINED_VALUE}`, "g");
-const TOKEN_FORM = new RegExp(String.raw`((?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =]|(?:export|env|set)\s+)["']?[\w.-]{0,64}token=|token=(?<=(?<!&)&[\w.-]{0,64}token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])))${JOINED_VALUE}`, "gi");
+const TOKEN_FORM = new RegExp(String.raw`((?:(?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =])["']?|["'](?:-[dF]|--(?:data|form)[\w-]{0,20})\\*["']\s*,\s*\\*["'])[\w.-]{0,64}token=|token=(?<=(?<!&)&[\w.-]{0,64}token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])|(?:access|refresh|id)[_-]?token["']?=(?![=>])["'\x60]?))${JOINED_VALUE}`, "gi");
 const COOKIE = /cookie:[^\n]*/gi;
+/** export/env/set com opções e outras atribuições antes: `env -i A='x y' token=…`. */
+const SHELL_SET = /(?<!\S)(?:export|env|set)(?:\s+(?:-\S+|[\w.][\w.-]*=(?:'[^'\n]*'|"[^"\n]*"|\\[^\n]|[^\s'"\\]+)*))+/gi;
 const COOKIE_TOKEN = new RegExp(String.raw`(token=)${JOINED_VALUE}`, "gi");
 const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou número: "9x-Yz" não é argumento
 /** Só chamada ou índice completo (token=ler(x); token=tokens[i];) conta como código; o resto é tratado como segredo. */
@@ -82,7 +86,7 @@ const trimEnd = (value: string, chars: string): string => {
 };
 const TRAILING = ";,)]}>|&";
 /** No shell, 'minha senha'RESTO é uma palavra só: o que vem colado depois da aspa que fecha também é segredo. */
-const SHELL_WORD = /["'](?=[^\s,;:)\]}&|<>=\\])(?:'[^'\n]*'|"[^"\n]*"|[^\s'"]+|["'](?=[^\s'"]))*/y;
+const SHELL_WORD = /["'](?=[^\s,;:)\]}&|<>=\\]|[:=][^\s"'{[\\]|\\+')(?:\\+(?:'|"(?=\w))|'[^'\n]*'|"[^"\n]*"|[^\s'"\\]+|\\+|["'](?=[^\s'"]))*/y;
 /** Já redigido: redigir de novo não muda nada. */
 const REDACTED = /^["'`]?(?:<redacted>["'`]?)+[;,)\]}>|&]*$/;
 
@@ -142,12 +146,14 @@ function secretSpans(original: string): [number, number][] {
     // Palavra curta seguida de `;`, `,` ou `)` é nome de variável em código, se nada disser que é atribuição.
     return word !== value && word.length < 6 && /^[a-z]+$/i.test(word) && !/^(?:TOKEN=|-)/.test(prefix) && !EXPLICIT.test(text.slice(Math.max(0, at - 200), at));
   };
-  for (const re of [TOKEN_ENV, TOKEN_FORM, TOKEN_JOINED, TOKEN_QUOTED]) mark(re, joined, ";,");
-  for (const header of text.matchAll(COOKIE)) {
+  for (const re of [TOKEN_ENV, TOKEN_FORM]) mark(re, (value) => REFERENCE.test(value), ";,"); // aqui null e false são texto, não código
+  for (const re of [TOKEN_JOINED, TOKEN_QUOTED]) mark(re, joined, ";,");
+  for (const header of [...text.matchAll(COOKIE), ...text.matchAll(SHELL_SET)]) {
     for (const cookie of header[0].matchAll(COOKIE_TOKEN)) {
       const value = trimEnd(cookie[2]!, ";,");
+      if (!value) continue;
       const start = header.index + cookie.index + cookie[1]!.length;
-      if (!REDACTED.test(value) && !REFERENCE.test(value) && !/^(?:null|true|false|undefined|None)?$/.test(value)) spans.push([start, start + value.length]);
+      if (!REDACTED.test(value) && !REFERENCE.test(value)) spans.push([start, start + value.length]);
     }
   }
   mark(TOKEN_LOOSE, (value) => REFERENCE.test(value) || value.length < 6 || !(/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)), TRAILING, true);
@@ -274,6 +280,7 @@ function redactJson(text: string): string {
   let header = false; // chave "value" de um objeto de cabeçalho, em qualquer ordem: {"value":"Token …","name":"Authorization"}
   let count = false; // a chave é uma contagem de uso: número fica
   let secret = false; // o valor seguinte pertence a uma chave de segredo
+  let form = false; // o argumento anterior da lista é -d ou --form: ["-d","token=…"]
   let auth = "" as "" | "key" | "next" | "list"; // valor de Authorization: depois da chave, depois do nome num par, ou lista
   const put = (start: number, end: number, value: string): void => {
     parts.push(text.slice(cursor, start), JSON.stringify(value));
@@ -295,7 +302,8 @@ function redactJson(text: string): string {
         header = /^value$/i.test(value);
         auth = AUTH_KEY.test(value) ? "key" : auth === "next" && header ? "key" : "";
       } else {
-        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : redact(value);
+        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : form ? redact(`-d ${value}`).slice(3) : redact(value);
+        form = /^(?:-[dF]|--(?:data|form)[\w-]*)$/.test(value);
         if (auth !== "list") auth = safe === value && /^(?:proxy-)?authorization$/i.test(value) ? "next" : "";
         secret = header = false;
       }
