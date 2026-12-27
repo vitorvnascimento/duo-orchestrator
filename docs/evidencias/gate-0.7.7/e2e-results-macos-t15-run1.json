@@ -1,0 +1,44 @@
+[
+  {
+    "id": "T15",
+    "pass": false,
+    "seconds": 150,
+    "checks": [
+      {
+        "name": "sessão do Codex completou o turno",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "recommend consultado para as duas partes",
+        "ok": true,
+        "detail": "[\"implement:delegate:claude/claude-sonnet-5-6\",\"asset:delegate:codex/gpt-6.2-sol\"]"
+      },
+      {
+        "name": "código delegado ao Claude (evidência) com modelo da seleção adaptativa e verificado",
+        "ok": false,
+        "detail": "[\"claude/claude-sonnet-5-6:implement:succeeded\",\"codex/gpt-6.2-sol:asset:succeeded\"]"
+      },
+      {
+        "name": "assets/hero.png é imagem válida (feita por modelo com image_generation)",
+        "ok": true,
+        "detail": "[\"hero.png\"]"
+      },
+      {
+        "name": "nenhuma parte foi para um modelo sem a capacidade",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "check do código passa",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "resposta cita os modelos",
+        "ok": true,
+        "detail": "[Certo] 1. Código — Claude Code (`claude-sonnet-5-6`), taskId `task-20261227154219-7c2e02` ✅ | 2. Ilustração — Codex (`gpt-6.2-sol`), taskId `task-20261227154250-5fd2d8` ✅"
+      }
+    ]
+  }
+]

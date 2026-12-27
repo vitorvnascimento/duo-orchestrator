@@ -1,0 +1,39 @@
+{
+  "total": 8,
+  "max": 8,
+  "results": [
+    {
+      "id": "Q8",
+      "points": 8,
+      "title": "Bateria E2E real completa (T1–T15 + A1 + P1)",
+      "checks": [
+        {
+          "name": "todos os 17 cenários aprovados, inclusive o paralelismo P1",
+          "ok": true,
+          "evidence": {
+            "arquivo": "<tmp>/g077/e2e-merged.json",
+            "aprovados": 17,
+            "total": 17
+          }
+        },
+        {
+          "name": "bateria do Gemini: os 14 cenários aprovados (G1–G9 e sondas, inclusive schedule; navegador não exposto aceito como limitação)",
+          "ok": true,
+          "evidence": {
+            "arquivo": "<tmp>/g077/gemini-merged.json",
+            "agy": {
+              "version": "1.6.4",
+              "platform": "darwin"
+            },
+            "aprovados": 23,
+            "inconclusivosAceitos": 0,
+            "total": 23
+          }
+        }
+      ],
+      "ok": true,
+      "score": 8,
+      "seconds": 0
+    }
+  ]
+}

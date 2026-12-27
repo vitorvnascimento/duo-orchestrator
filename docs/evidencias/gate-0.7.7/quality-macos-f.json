@@ -1,0 +1,39 @@
+{
+  "total": 3,
+  "max": 3,
+  "results": [
+    {
+      "id": "Q10",
+      "points": 3,
+      "title": "Higiene: sem processos órfãos, sem segredos, sem dados de conta",
+      "checks": [
+        {
+          "name": "nenhum executor sobrevivente",
+          "ok": true,
+          "evidence": {
+            "launched": 41,
+            "unconfirmed": [],
+            "slots": []
+          }
+        },
+        {
+          "name": "nenhum token/segredo nos artefatos .duo",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "name": "catálogos sem e-mail/dados de conta",
+          "ok": true,
+          "evidence": {
+            "repos": 32,
+            "tasks": 76,
+            "models": 32
+          }
+        }
+      ],
+      "ok": true,
+      "score": 3,
+      "seconds": 0
+    }
+  ]
+}

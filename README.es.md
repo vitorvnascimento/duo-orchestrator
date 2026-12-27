@@ -16,7 +16,7 @@ Claude Code, Codex y Gemini trabajan en la misma tarea, y cada parte va al model
 
 | Última versión | Licencia | Funciona en | Dependencias en ejecución |
 | --- | --- | --- | --- |
-| [v0.7.6](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.6) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
+| [v0.7.7](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.7) | [MIT](LICENSE) | macOS y Windows (Linux sin probar) | ninguna |
 
 ## Qué hace
 
@@ -115,7 +115,7 @@ Para actualizar, vuelve a ejecutar `git pull`, `npm ci --include=optional`, `npm
 **Opción 2: paquete de la release** (sin compilar)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.6/duo-orchestrator-0.7.6.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.7/duo-orchestrator-0.7.7.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ Los pasos van en orden, dentro de un proyecto que sea un repositorio Git.
 
 ## Probado
 
-La v0.7.6 se probó en macOS el 22/12/2026 con Claude Code 2.1.356, Codex CLI 0.179.0 y `agy` 1.6.2. La última prueba en Windows fue la de la v0.7.5, y allí `agy` 1.6.2 se rechaza hasta que pasen sus comprobaciones.
+La v0.7.7 se probó el 27/12/2026 en macOS y Windows con Claude Code 2.1.358, Codex CLI 0.179.0 y `agy` 1.6.4.
 
-- macOS: 1593 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini en `agy` 1.6.2 y una nota de calidad de 100/100.
-- Windows (v0.7.5, 22/12/2026): 1492 pruebas sin conexión con 0 fallos (188 omitidas). Con la v0.7.4, el 20/12/2026: 35 de 35 comprobaciones de Gemini en `agy` 1.6.1.
+- macOS: 1776 pruebas sin conexión con 0 fallos, 17 de 17 delegaciones reales de punta a punta, 23 de 23 comprobaciones de Gemini y una nota de calidad de 100/100.
+- Windows: 1721 pruebas sin conexión con 0 fallos (195 omitidas) y 35 de 35 comprobaciones de Gemini. Las delegaciones reales se ejecutaron solo en macOS.
 
 La evidencia está en [docs/evidencias/](docs/evidencias/) y el historial en [CHANGELOG.md](CHANGELOG.md).
 

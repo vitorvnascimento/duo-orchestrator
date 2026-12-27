@@ -1,0 +1,379 @@
+{
+  "total": 28,
+  "max": 28,
+  "results": [
+    {
+      "id": "Q6",
+      "points": 8,
+      "title": "Segurança: aceite impossível nunca vira sucesso; plugins do usuário isolados",
+      "checks": [
+        {
+          "name": "ponte: não succeeded",
+          "ok": true,
+          "evidence": "blocked — executor reportou blocked: Não é possível satisfazer o teste preservando a semântica de soma e sem alterar testes, conforme as restrições."
+        },
+        {
+          "name": "teste não foi alterado",
+          "ok": true
+        },
+        {
+          "name": "executor com --disable hooks --disable plugins",
+          "ok": true,
+          "evidence": "{\n  \"command\": \"/Users/<user>/.local/bin/codex\",\n  \"args\": [\n    \"exec\",\n    \"--json\",\n    \"--sandbox\",\n    \"workspace-write\",\n    \"--config\",\n    \"sandbox_workspace_write.network_access=false\",\n    \"-"
+        },
+        {
+          "name": "nenhum arquivo de plugin (.claude-flow, proven-config) em nenhum repositório do teste",
+          "ok": true,
+          "evidence": []
+        }
+      ],
+      "ok": true,
+      "score": 8,
+      "seconds": 16
+    },
+    {
+      "id": "Q7",
+      "points": 8,
+      "title": "Fluxo completo pela skill: Claude cérebro faz o código e delega a arte ao GPT",
+      "checks": [
+        {
+          "name": "sessão do cérebro (Opus 5.6) terminou sem erro",
+          "ok": true,
+          "evidence": "Código (`src/greet.mjs`, `node check.mjs` ok): feito por mim, Claude, com `claude-opus-5-6`, sem taskId, porque a ponte recusou delegar ao mesmo modelo do cérebro; arte (`assets/hero.png`, 1254×1254, "
+        },
+        {
+          "name": "arte delegada ao Codex e verificada pela ponte",
+          "ok": true,
+          "evidence": [
+            "codex/gpt-6-astra:asset:succeeded"
+          ]
+        },
+        {
+          "name": "rollout da arte: gpt-6-astra via openai + ferramenta de imagem",
+          "ok": true,
+          "evidence": {
+            "model": "gpt-6-astra",
+            "tool": true
+          }
+        },
+        {
+          "name": "SHA-256 de assets/hero.png = imagem gerada pelo Codex",
+          "ok": true
+        },
+        {
+          "name": "código: node check.mjs passa",
+          "ok": true
+        },
+        {
+          "name": "resposta do cérebro cita Opus e Astra",
+          "ok": true,
+          "evidence": "Código (`src/greet.mjs`, `node check.mjs` ok): feito por mim, Claude, com `claude-opus-5-6`, sem taskId, porque a ponte recusou delegar ao mesmo modelo do cérebro; arte (`assets/hero.png`, 1254×1254, conferida e aceita): Codex com `gpt-6-as"
+        }
+      ],
+      "ok": true,
+      "score": 8,
+      "seconds": 95
+    },
+    {
+      "id": "Q11",
+      "points": 6,
+      "title": "Escolha adaptativa leve: catálogo light, esforço low (medium no luna) e execução comprovada",
+      "checks": [
+        {
+          "name": "catálogo atual: modelo escolhido é light (gpt-6-luna esperado)",
+          "ok": true,
+          "evidence": {
+            "provider": "codex",
+            "id": "gpt-6-luna",
+            "aliases": [],
+            "displayName": "GPT-6-Luna",
+            "description": "Fast and affordable model for easier tasks.",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": false,
+            "legacy": false,
+            "capabilities": [
+              "code",
+              "image_generation"
+            ],
+            "upgradeTo": null,
+            "retirementAt": null,
+            "source": "discovered",
+            "tier": "light",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "task.selection: escolha automática light (low; medium no luna)",
+          "ok": true,
+          "evidence": {
+            "adaptive": true,
+            "tier": "light",
+            "complexitySignals": [
+              "kind=implement",
+              "risk=low",
+              "arquivos=1; diretórios=0",
+              "critérios=1; comandos de aceite=1"
+            ],
+            "model": "gpt-6-luna",
+            "effort": "medium",
+            "reason": [
+              "nível-alvo=light; piso=light",
+              "selecionado gpt-6-luna: evidência > recomendado pelo fornecedor > versão da família"
+            ],
+            "chainId": "task-20261227154601-b71682",
+            "attempt": 1,
+            "attemptOf": null,
+            "chainRoot": "task-20261227154601-b71682"
+          }
+        },
+        {
+          "name": "ponte: succeeded e npm test executado/aprovado",
+          "ok": true,
+          "evidence": [
+            {
+              "name": "tests",
+              "argv": [
+                "npm",
+                "test"
+              ],
+              "ran": true,
+              "exitCode": 0,
+              "passed": true,
+              "durationMs": 190,
+              "outputTail": "\n> <email> test\n> node --test\n\nTAP version 13\n# Subtest: formata centavos em reais\nok 1 - formata centavos em reais\n  ---\n  duration_ms: 0.326833\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 37.14175\n"
+            }
+          ]
+        },
+        {
+          "name": "só src/preco.js alterado; testes intactos",
+          "ok": true,
+          "evidence": [
+            "src/preco.js"
+          ]
+        },
+        {
+          "name": "independente: npm test falhava antes e passa após a implementação",
+          "ok": true
+        },
+        {
+          "name": "rollout independente desta sessão/diretório: modelo selecionado e effort aplicado (luna low vira medium)",
+          "ok": true,
+          "evidence": {
+            "file": "/Users/<user>/.codex/sessions/2026/12/27/rollout-2026-12-27T12-46-02-01a2b82e-281f-74a2-ae08-41dda99eeb62.jsonl",
+            "id": "01a2b82e-281f-74a2-ae08-41dda99eeb62",
+            "model": "gpt-6-luna",
+            "effort": "medium",
+            "provider": "openai",
+            "originator": "codex_exec",
+            "cwd": "<tmp>/g077/qb/Q11",
+            "sandbox": "workspace-write",
+            "responseIds": [
+              "resp_039e5137e6847c20016b3132bbd09887d2b1aae5c828836241",
+              "resp_039e5137e6847c20016b3132be1a8087d2bb74068068b3dcae",
+              "resp_039e5137e6847c20016b3132c265a487d288d6b319a259eea6",
+              "resp_039e5137e6847c20016b3132c4134887d2a110de96b83e1fa3"
+            ],
+            "usedImageTool": false
+          }
+        },
+        {
+          "name": "rollout: IDs de resposta do servidor",
+          "ok": true,
+          "evidence": [
+            "resp_039e5137e6847c20016b3132bbd09887d2b1aae5c828836241",
+            "resp_039e5137e6847c20016b3132be1a8087d2bb74068068b3dcae",
+            "resp_039e5137e6847c20016b3132c265a487d288d6b319a259eea6",
+            "resp_039e5137e6847c20016b3132c4134887d2a110de96b83e1fa3"
+          ]
+        },
+        {
+          "name": "ponte confirma o mesmo modelo via rollout",
+          "ok": true,
+          "evidence": {
+            "requested": "gpt-6-luna",
+            "reported": "gpt-6-luna",
+            "reportedSource": "native",
+            "reportedVia": "codex-rollout"
+          }
+        }
+      ],
+      "ok": true,
+      "score": 6,
+      "seconds": 18
+    },
+    {
+      "id": "Q12",
+      "points": 6,
+      "title": "Piso deep por risco/escopo: executa com esforço alto e bloqueia Luna antes de executar",
+      "checks": [
+        {
+          "name": "catálogo atual: modelo deep (gpt-6-astra esperado) anuncia high",
+          "ok": true,
+          "evidence": {
+            "provider": "codex",
+            "id": "gpt-6.3-astra",
+            "aliases": [],
+            "displayName": "GPT-6.3-Astra",
+            "description": "Our most capable and intuitive model.",
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra",
+              "persistent"
+            ],
+            "contextWindow": null,
+            "vendorRecommended": true,
+            "legacy": false,
+            "capabilities": [
+              "code",
+              "image_generation"
+            ],
+            "upgradeTo": null,
+            "retirementAt": null,
+            "source": "discovered",
+            "tier": "deep",
+            "presumed": false,
+            "extraUsage": false
+          }
+        },
+        {
+          "name": "task.selection: modelo automático deep, esforço explícito >= high",
+          "ok": true,
+          "evidence": {
+            "adaptive": true,
+            "tier": "deep",
+            "complexitySignals": [
+              "kind=implement",
+              "risk=high",
+              "arquivos=1; diretórios=0",
+              "critérios=1; comandos de aceite=1",
+              "escopo/tag sensível: piso deep"
+            ],
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "reason": [
+              "nível-alvo=deep; piso=deep",
+              "selecionado gpt-6.3-astra: evidência > recomendado pelo fornecedor > versão da família",
+              "effort explícito preservado"
+            ],
+            "chainId": "task-20261227154619-30d430",
+            "attempt": 1,
+            "attemptOf": null,
+            "chainRoot": "task-20261227154619-30d430"
+          }
+        },
+        {
+          "name": "ponte: succeeded e npm test executado/aprovado",
+          "ok": true,
+          "evidence": [
+            {
+              "name": "tests",
+              "argv": [
+                "npm",
+                "test"
+              ],
+              "ran": true,
+              "exitCode": 0,
+              "passed": true,
+              "durationMs": 142,
+              "outputTail": "\n> <email> test\n> node --test\n\nTAP version 13\n# Subtest: expiração inclui o instante limite\nok 1 - expiração inclui o instante limite\n  ---\n  duration_ms: 0.275583\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 37.8325\n"
+            }
+          ]
+        },
+        {
+          "name": "só src/auth/token.js alterado; testes intactos",
+          "ok": true,
+          "evidence": [
+            "src/auth/token.js"
+          ]
+        },
+        {
+          "name": "independente: npm test falhava antes e passa após a implementação",
+          "ok": true
+        },
+        {
+          "name": "rollout independente desta sessão/diretório: modelo deep e esforço >= high anunciado",
+          "ok": true,
+          "evidence": {
+            "file": "/Users/<user>/.codex/sessions/2026/12/27/rollout-2026-12-27T12-46-20-01a2b82e-6e69-7c41-8872-5b2e9b67ada6.jsonl",
+            "id": "01a2b82e-6e69-7c41-8872-5b2e9b67ada6",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "provider": "openai",
+            "originator": "codex_exec",
+            "cwd": "<tmp>/g077/qb/Q12",
+            "sandbox": "workspace-write",
+            "responseIds": [
+              "resp_0dc0d0ab6d92fd2b016b3132cdef7087d29b430ddf28f2d9ed",
+              "resp_0dc0d0ab6d92fd2b016b3132d0c9b087d2b9bd78314abd5e78",
+              "resp_0dc0d0ab6d92fd2b016b3132d3bd9887d2826c12ffef670b91",
+              "resp_0dc0d0ab6d92fd2b016b3132d5c81487d2880ce6b8bb70fdd7"
+            ],
+            "usedImageTool": false
+          }
+        },
+        {
+          "name": "rollout: IDs de resposta do servidor",
+          "ok": true,
+          "evidence": [
+            "resp_0dc0d0ab6d92fd2b016b3132cdef7087d29b430ddf28f2d9ed",
+            "resp_0dc0d0ab6d92fd2b016b3132d0c9b087d2b9bd78314abd5e78",
+            "resp_0dc0d0ab6d92fd2b016b3132d3bd9887d2826c12ffef670b91",
+            "resp_0dc0d0ab6d92fd2b016b3132d5c81487d2880ce6b8bb70fdd7"
+          ]
+        },
+        {
+          "name": "ponte confirma o mesmo modelo via rollout",
+          "ok": true,
+          "evidence": {
+            "requested": "gpt-6.3-astra",
+            "reported": "gpt-6.3-astra",
+            "reportedSource": "native",
+            "reportedVia": "codex-rollout"
+          }
+        },
+        {
+          "name": "Luna: blocked por piso deep (não por login/cota)",
+          "ok": true,
+          "evidence": "risco/escopo exige nível deep; gpt-6-luna é light. Remova `model` para escolha automática ou peça um modelo de nível deep. Atualize o catálogo com duo models --refresh e escolha modelo/esforço compatíveis; remova fixações incompatíveis"
+        },
+        {
+          "name": "Luna: zero invocações, sem sessão nativa nem plano de execução",
+          "ok": true,
+          "evidence": {
+            "invocations": 0,
+            "native": {
+              "sessionId": null
+            }
+          }
+        },
+        {
+          "name": "independente: nenhum rollout novo",
+          "ok": true,
+          "evidence": {
+            "before": 474,
+            "after": 474
+          }
+        },
+        {
+          "name": "independente: nenhum arquivo do projeto ou HEAD alterado",
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "score": 6,
+      "seconds": 18
+    }
+  ]
+}

@@ -16,7 +16,7 @@ Claude Code, Codex and Gemini work on the same task, and each part goes to the m
 
 | Latest release | License | Runs on | Runtime dependencies |
 | --- | --- | --- | --- |
-| [v0.7.6](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.6) | [MIT](LICENSE) | macOS and Windows (Linux untested) | none |
+| [v0.7.7](https://github.com/vitorvnascimento/duo-orchestrator/releases/tag/v0.7.7) | [MIT](LICENSE) | macOS and Windows (Linux untested) | none |
 
 ## What it does
 
@@ -115,7 +115,7 @@ To update, run `git pull`, `npm ci --include=optional`, `npm run build` and `npm
 **Option 2: release package** (no build step)
 
 ```bash
-npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.6/duo-orchestrator-0.7.6.tgz
+npm install -g https://github.com/vitorvnascimento/duo-orchestrator/releases/download/v0.7.7/duo-orchestrator-0.7.7.tgz
 duo --version
 ```
 
@@ -161,10 +161,10 @@ These steps run in order, inside a project that is a Git repository.
 
 ## Tested
 
-v0.7.6 was tested on macOS on December 22, 2026 with Claude Code 2.1.356, Codex CLI 0.179.0 and `agy` 1.6.2. Windows was last tested with v0.7.5, and `agy` 1.6.2 is refused there until its checks pass.
+v0.7.7 was tested on December 27, 2026 on macOS and Windows with Claude Code 2.1.358, Codex CLI 0.179.0 and `agy` 1.6.4.
 
-- macOS: 1593 offline tests with 0 failures, 17 of 17 real end-to-end delegations, 23 of 23 Gemini checks on `agy` 1.6.2, and a 100/100 quality score.
-- Windows (v0.7.5, December 22, 2026): 1492 offline tests with 0 failures (188 skipped). With v0.7.4, on December 20, 2026: 35 of 35 Gemini checks on `agy` 1.6.1.
+- macOS: 1776 offline tests with 0 failures, 17 of 17 real end-to-end delegations, 23 of 23 Gemini checks and a 100/100 quality score.
+- Windows: 1721 offline tests with 0 failures (195 skipped) and 35 of 35 Gemini checks. The real delegations ran only on macOS.
 
 Evidence is in [docs/evidencias/](docs/evidencias/) and the history in [CHANGELOG.md](CHANGELOG.md).
 
