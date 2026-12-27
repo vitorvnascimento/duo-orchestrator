@@ -245,6 +245,12 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["token=hunter(2pass99", "token=<redacted>"],
     ["token=hunter(2pass)99", "token=<redacted>"],
     ["token: hunter2(x9-", "token: <redacted>"],
+    ["https://u:p@a.test/?token=abc,defghij&input_tokens=120", "https://u:<redacted>@a.test/?token=<redacted>&input_tokens=120"],
+    ["<https://a.test/?token=abc123>", "<https://a.test/?token=<redacted>>"],
+    ["GET /cb?token=ab123 HTTP/1.1", "GET /cb?token=<redacted> HTTP/1.1"],
+    ["/cb?api_key=abc,defghij&x=1", "/cb?api_key=<redacted>&x=1"],
+    ["DEPLOY_TOKEN=12345", "DEPLOY_TOKEN=<redacted>"],
+    ["mode=on&token=abc", "mode=on&token=<redacted>"],
     ["token=12345&mode=debug", "token=<redacted>&mode=debug"],
     ["https://a.test/?token=abc123&mode=", "https://a.test/?token=<redacted>&mode="],
     ["https://a.test/?token=1&filter[active]=true", "https://a.test/?token=<redacted>&filter[active]=true"],
@@ -303,6 +309,8 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     assert.equal(redact('"Authorization: Digest username=fake1234"'), '"Authorization: <redacted> <redacted>"');
     assert.equal(redact(`${"[".repeat(10_000)}{"token":12345678}${"]".repeat(10_000)}`), `${"[".repeat(10_000)}{"token":"<redacted>"}${"]".repeat(10_000)}`);
     assert.doesNotMatch(redact('log: {"Authorization":["Basic YWI\\/OkZBS0V0ZXN0aW5nMTIzNA=="]}'), /ZBS0V/);
+    for (const header of ['{"value":"Token FAKEFAKE","name":"Authorization"}', '{"name":"Authorization","type":"text","value":"ApiKey FAKEFAKE"}']) assert.doesNotMatch(redact(header), /FAKEFAKE/);
+    for (const raw of ["Custom fake-FAKEFAKE", "fakefakefakefakefake1"]) assert.deepEqual(redactDeep(["authorization", raw]), ["authorization", "<redacted>"]);
     const flat = ["Access-Control-Allow-Headers", "Authorization", "Authorization", "Token FAKEFAKE"];
     assert.deepEqual(redactDeep(flat), [...flat.slice(0, 3), "<redacted>"]);
     assert.deepEqual(redactDeep({ scope: ["authorization", "src"] }), { scope: ["authorization", "src"] });
@@ -316,7 +324,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     for (const text of [
       '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
-      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token = decodeBase64(a + b)", "token=ler('x')", "fetch('http://host:80')",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);
@@ -327,7 +335,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   });
 
   it("entrada hostil de 1 MB não trava o redator", () => {
-    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
+    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/", "/a", "/a?", "/a?token=1&", "token=a'b", "token=a&", "token=a;", "token = a(", "token=a(b", "?a&token=", "TOKEN=", "https://a?token=1&", "'https://a:b\\'"]) {
       const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
       const started = performance.now();
       redact(text);

@@ -314,10 +314,10 @@ export class Store {
     task.updatedAt = new Date().toISOString();
     const safe = redactDeep(task);
     // Aqui a chave é um caminho: o hash de `src/get-token` não é um segredo, e sem ele o apply acusa mudança que não houve.
-    // Só volta o que é comprovadamente hash: `link:<destino>` pode ter um segredo e fica como o redator deixou.
+    // Só volta o que é comprovadamente hash (registro antigo pode ter `link:<destino>` em texto).
     if (safe.base) {
       for (const [path, hash] of Object.entries(task.base?.hashes ?? {})) {
-        if (hash && /^(?:[0-9a-f]{64}|repo:[0-9a-f]*:[0-9a-f]*|unreadable)$/.test(hash)) safe.base.hashes[redact(path)] = hash;
+        if (hash && /^(?:(?:link:)?[0-9a-f]{64}|repo:[0-9a-f]*:[0-9a-f]*|unreadable)$/.test(hash)) safe.base.hashes[redact(path)] = hash;
       }
     }
     writeJsonAtomic(join(this.taskDir(task.runId, task.taskId), "task.json"), safe);
