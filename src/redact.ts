@@ -13,10 +13,10 @@ const PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
   /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
-  // Vários parâmetros: até a aspa que abriu o cabeçalho (curl -H '…' url) ou, sem ela, a linha toda.
-  /((?<='(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)[^'\r\n]+/gi,
-  /((?<="(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)[^"\\\r\n]*(?:\\.[^"\\\r\n]*)*/gi,
-  /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?!<redacted>)[^\r\n]+/gi,
+  // Vários parâmetros: até a aspa que abriu o cabeçalho (curl -H '…' url).
+  // Aspa depois de "=", colada em texto ou seguida de outro parâmetro é interna: na dúvida, continua redigindo.
+  /((?<='(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?:[^'\\\r\n]|\\.|(?<==)'|'(?=[\w"'\\]|[ \t]*(?:,[ \t]*)?[\w-]+=))+/gi,
+  /((?<="(?:proxy-)?)authorization\s*:\s*(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?:[^"\\\r\n]|\\.|(?<==)"|"(?=[\w"'\\]|[ \t]*(?:,[ \t]*)?[\w-]+=))+/gi,
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
   new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
@@ -24,6 +24,8 @@ const PATTERNS: RegExp[] = [
   // No shell a barra não escapa a aspa simples: em 'senha\' o valor termina ali.
   new RegExp(String.raw`(${SECRET_NAME}\s*=\s*')(?!'|<redacted>')[^'\n]+`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
+  // Depois dos valores entre aspas, que já saíram inteiros: cabeçalho sem aspa que o feche vai até o fim da linha.
+  /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?!<redacted>)[^\r\n]+/gi,
   // `\/` é a barra escapada do JSON; `<redacted>&` já foi tratado como query de URL, e o resto dela fica.
   new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)(?!<redacted>[&#>])(?=(?:[^"\s,}\\]|\\/){6})[^"\s,}\\]*(?:\\/[^"\s,}\\]*)*`, "gi"),
 ];
@@ -39,7 +41,7 @@ const URL_TEXT = [
   /(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s"'`\\]*(?:\\\/[^\s"'`\\]*)*/g,
   /(?<![\w.%~/-])\/[\w.%~/-]*\?[^\s"'`\\]*/g, // relativa: GET /cb?token=…
 ];
-const QUERY = new RegExp(String.raw`((?<!&)[?&#][\w.%[\]-]*${SECRET_NAME}=)(<redacted>(?=[&#>]|$)|[^&#]*[^&#>])`, "gi");
+const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|otp|passwd|pwd|passphrase|pin|sig|signature)=)(<redacted>(?=[&#>]|$)|[^&#]*[^&#>])`, "gi");
 const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 
 // Valor colado em `token=`. "&", ";" e "|" só terminam quando vem outro parâmetro; apóstrofo, quando não vem letra depois.
@@ -53,6 +55,8 @@ const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou núm
 const CODE = String.raw`[A-Za-z_$][\w$.]*(?:\(["'\x60]|(?:\((?:${ARG}(?:(?:,\s?|\s[+-]\s)${ARG})*)?\)|\[(?:(?:\+\+|--)?[A-Za-z_$][\w$.]*(?:[+-]\d+)?|\d+)\])(?=[;,)\]}.\s"'\x60]|$))`;
 const TOKEN_JOINED = new RegExp(String.raw`(token["']?(?:=(?![=>]|<redacted>[&#>]|${CODE})["'\x60]?|\s*[:=]\s*["'\x60]))${JOINED_VALUE}`, "gi");
 const TOKEN_LOOSE = /(token["']?\s*[:=](?![=>])\s*)(?![A-Za-z_$][\w$.]*(?:\([^\n]{0,200}\)|\([ \t]*$|\[[^\s\]]{0,200}\]))([^"'`\s,;&|<>(){}[\]\\]+(?:(?:\\\/|'(?=\w))[^"'`\s,;&|<>(){}[\]\\]*)*(?:[([][^\s"'`]*)?)/gim;
+/** Contagem de uso no singular (input_token: 120) não é credencial; no plural, nem casa com `token`. */
+const USAGE_COUNT = /(?:input|output|total|prompt|completion|reasoning|cached?|max)[_-]?token$/i;
 /** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd): não é o segredo. */
 const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;]*$/;
 
@@ -61,16 +65,17 @@ const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\
  * formulário) sai tudo. shortcut: com espaço ou dois-pontos (`token: valor`), só valor com dígito ou com 24+ caracteres seguidos sem ponto.
  */
 function redactTokens(text: string): string {
+  const isCount = (value: string, offset: number, whole: string): boolean => /^\d+$/.test(value) && USAGE_COUNT.test(`${whole.slice(Math.max(0, offset - 16), offset)}token`);
   const joined = (match: string, prefix: string, value: string, offset: number, whole: string): string => {
     // Variável de ambiente e parâmetro de query ou formulário são atribuições explícitas: sai até valor curto.
-    const explicit = prefix.startsWith("TOKEN=") || whole[offset + match.length] === "&" || /[?&][\w.-]*$/.test(whole.slice(Math.max(0, offset - 64), offset));
-    return !value || (value.length < 6 && !explicit && !/\d/.test(value)) || REFERENCE.test(value) ? match : `${prefix}<redacted>`;
+    const explicit = prefix.startsWith("TOKEN=") || whole[offset + match.length] === "&" || /[?&"'`][\w.-]*$/.test(whole.slice(Math.max(0, offset - 64), offset));
+    return !value || (value.length < 6 && !explicit && !/\d/.test(value)) || REFERENCE.test(value) || isCount(value, offset, whole) ? match : `${prefix}<redacted>`;
   };
   return text
     .replace(TOKEN_ENV, joined)
     .replace(TOKEN_JOINED, joined)
-    .replace(TOKEN_LOOSE, (match, prefix: string, value: string) =>
-      !REFERENCE.test(value) && value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match);
+    .replace(TOKEN_LOOSE, (match, prefix: string, value: string, offset: number, whole: string) =>
+      !REFERENCE.test(value) && !isCount(value, offset, whole) && value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match);
 }
 
 const SECRET_ENV_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
@@ -191,6 +196,7 @@ function redactJson(text: string): string {
   const parts: string[] = [];
   let cursor = 0;
   let header = false; // chave "value" de um objeto de cabeçalho, em qualquer ordem: {"value":"Token …","name":"Authorization"}
+  let count = false; // a chave é uma contagem de uso: número fica
   let secret = false; // o valor seguinte pertence a uma chave de segredo
   let auth = "" as "" | "key" | "next" | "list"; // valor de Authorization: depois da chave, depois do nome num par, ou lista
   const put = (start: number, end: number, value: string): void => {
@@ -209,6 +215,7 @@ function redactJson(text: string): string {
       if (text[after] === ":") {
         safe = redact(value);
         secret = SECRET_KEY.test(value);
+        count = USAGE_COUNT.test(value);
         header = /^value$/i.test(value);
         auth = AUTH_KEY.test(value) ? "key" : auth === "next" && header ? "key" : "";
       } else {
@@ -220,7 +227,7 @@ function redactJson(text: string): string {
     } else if (/[-\d]/.test(c)) {
       const start = i;
       while (/[-+.\deE]/.test(text[i + 1] ?? "")) i++;
-      if (secret) put(start, i + 1, "<redacted>");
+      if (secret && !count) put(start, i + 1, "<redacted>");
     } else if (/[[\]{}]/.test(c)) {
       auth = c === "[" && auth === "key" ? "list" : "";
       secret = header = false;
