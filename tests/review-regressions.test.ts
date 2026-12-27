@@ -396,7 +396,7 @@ it("texto que termina em nome de segredo não quebra o registro nem engole o viz
     assert.deepEqual(redactDeep(value), value);
     assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(value))), value);
   }
-  assert.deepEqual(redactDeep({ password: 12345678, secret: null, api_key: "", "access_token": ["ok"] }), { password: "<redacted>", secret: null, api_key: "", access_token: ["ok"] });
+  assert.deepEqual(redactDeep({ password: 12345678, secret: null, api_key: "", "access_token": ["ok"] }), { password: "<redacted>", secret: null, api_key: "", access_token: ["<redacted>"] });
 });
 
 it("segredo entre aspas sai inteiro, com espaço, vírgula, aspas ou barra", () => {

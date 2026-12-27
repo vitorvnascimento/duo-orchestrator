@@ -37,7 +37,8 @@ const PATTERNS: RegExp[] = [
 // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
 // Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta. No shell, `\$` é parte da senha.
 const URL_PASSWORD = [
-  /(:\/\/[^\s:/?#"'\\]*:)(?:"[^"\s]*"|'[^'\s]*')[^\s/?#"'\\]*(?=@)/g, // no shell: postgres://user:"senha"@host
+  // No shell, com aspas no meio: postgres://user:"minha senha"@host. Aspa seguida de vírgula ou dois-pontos fecha um campo de JSON.
+  /(:\/\/[^\s:/?#"'\\]*:)[^\s/?#"'\\@]*(?:(?:"(?![,:}\]\s])[^"\n]*"|'(?![,:}\]\s])[^'\n]*')[^\s/?#"'\\]*)+(?=@)/g,
   /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
   /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
 ];
@@ -70,7 +71,7 @@ const TOKEN_ENV = new RegExp(String.raw`(TOKEN=(?!=)["'\x60]?)${JOINED_VALUE}`, 
 const TOKEN_FORM = new RegExp(String.raw`((?:(?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =])["']?|["'](?:-[dF]|--(?:data|form)[\w-]{0,20})\\*["']\s*,\s*\\*["'])[\w.-]{0,64}token=|token=(?<=(?<!&)&[\w.-]{0,64}token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])|(?:access|refresh|id)[_-]?token["']?=(?![=>])["'\x60]?))${JOINED_VALUE}`, "gi");
 const COOKIE = /cookie:[^\n]*/gi;
 /** export/env/set com opções e outras atribuições antes: `env -i A='x y' token=…`. */
-const SHELL_SET = /(?<!\S)(?:export|env|set)(?:\s+(?:-\S+|'[^'\n]*'|"(?:[^"\\\n]+|\\[^\n])*"|[\w.][\w.-]*=(?:'[^'\n]*'|"[^"\n]*"|\\[^\n]|[^\s'"\\]+)*))+/gi;
+const SHELL_SET = /(?<!\S)(?:export|env|set)(?:\s+(?:-\S+|'[\w.][\w.-]*=[^'\n]*'|"[\w.][\w.-]*=[^"\\\n]*(?:\\[^\n][^"\\\n]*)*"|[\w.][\w.-]*=(?:'[^'\n]*'|"[^"\n]*"|\\[^\n]|[^\s'"\\]+)*))+/gi;
 const COOKIE_TOKEN = new RegExp(String.raw`(token=)${JOINED_VALUE}`, "gi");
 const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou número: "9x-Yz" não é argumento
 /** Só chamada ou índice completo (token=ler(x); token=tokens[i];) conta como código; o resto é tratado como segredo. */
@@ -281,6 +282,7 @@ function redactJson(text: string): string {
   let header = false; // chave "value" de um objeto de cabeçalho, em qualquer ordem: {"value":"Token …","name":"Authorization"}
   let count = false; // a chave é uma contagem de uso: número fica
   let secret = false; // o valor seguinte pertence a uma chave de segredo
+  let list = 0; // dentro da lista de uma chave de segredo ({"password":["a",1]}): some tudo até ela fechar
   let form = false; // o argumento anterior da lista é -d ou --form: ["-d","token=…"]
   let auth = "" as "" | "key" | "next" | "list"; // valor de Authorization: depois da chave, depois do nome num par, ou lista
   const put = (start: number, end: number, value: string): void => {
@@ -303,7 +305,7 @@ function redactJson(text: string): string {
         header = /^value$/i.test(value);
         auth = AUTH_KEY.test(value) ? "key" : auth === "next" && header ? "key" : "";
       } else {
-        safe = value && ((secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : form && !isJson(value) ? redact(`-d ${value}`).slice(3) : redact(value);
+        safe = value && (list > 0 || (secret && !(count && /^\d+$/.test(value))) || auth === "key" || auth === "list" || ((auth || header) && AUTH_VALUE.test(value)) || (auth && PAIR_VALUE.test(value))) ? "<redacted>" : form && !(/^\s*[{[]/.test(value) && isJson(value)) ? redact(`-d ${value}`).slice(3) : redact(value);
         form = /^(?:-[dF]|--(?:data|form)[\w-]*)$/.test(value);
         if (auth !== "list") auth = safe === value && /^(?:proxy-)?authorization$/i.test(value) ? "next" : "";
         secret = header = false;
@@ -312,9 +314,10 @@ function redactJson(text: string): string {
     } else if (/[-\d]/.test(c)) {
       const start = i;
       while (/[-+.\deE]/.test(text[i + 1] ?? "")) i++;
-      if (secret && !count) put(start, i + 1, "<redacted>");
+      if (list > 0 || (secret && !count)) put(start, i + 1, "<redacted>");
       else if (secretEnvValues().includes(text.slice(start, i + 1))) put(start, i + 1, "<redacted:env>");
     } else if (/[[\]{}]/.test(c)) {
+      if (list > 0 || (c === "[" && secret && !count)) list += /[[{]/.test(c) ? 1 : -1;
       auth = c === "[" && auth === "key" ? "list" : "";
       secret = header = false;
     } else if (c === ",") {

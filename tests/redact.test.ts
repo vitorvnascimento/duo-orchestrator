@@ -360,6 +360,8 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ['psql postgres://user:"p&ssFAKE"@host/db', "psql postgres://user:<redacted>@host/db"],
     ["psql postgres://user:'p&ssFAKE'x@host/db", "psql postgres://user:<redacted>@host/db"],
     ['{"a":"http://h:80","b":"x@y"}', '{"a":"http://h:80","b":"x@y"}'],
+    ['psql postgres://user:"minha FAKE"@host/db', "psql postgres://user:<redacted>@host/db"],
+    ['psql postgres://user:ab"c FAKE"\'d FAKE\'e@host/db', "psql postgres://user:<redacted>@host/db"],
     ["export token=KHQWX", "export token=<redacted>"],
     ["token=KHQWX", "token=<redacted>"],
     ["curl --data-urlencode 'token=abc,defghij' https://a.test/v", "curl --data-urlencode 'token=<redacted>' https://a.test/v"],
@@ -447,6 +449,8 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     const flat = ["Access-Control-Allow-Headers", "Authorization", "Authorization", "Token FAKEFAKE"];
     assert.deepEqual(redactDeep(flat), [...flat.slice(0, 3), "<redacted>"]);
     assert.deepEqual(redactDeep({ scope: ["authorization", "src"] }), { scope: ["authorization", "src"] });
+    assert.deepEqual(redactDeep(["-d", '"token=T3mp(2026)"']), ["-d", '"token=<redacted>"']);
+    assert.deepEqual(redactDeep({ password: ["fake", 123456, [7]], input_token: [5], fim: 1 }), { password: ["<redacted>", "<redacted>", ["<redacted>"]], input_token: [5], fim: 1 });
     // Corpo JSON depois de -d: continua lido como JSON.
     assert.deepEqual(redactDeep(["-d", '{"password":12345}']), ["-d", '{"password":"<redacted>"}']);
     assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(["--data", '{"Authorization":["Token fakefake"]}']))), ["--data", '{"Authorization":["<redacted>"]}']);
@@ -458,7 +462,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
 
   it("não apaga contagem de uso, URL sem senha nem código comum", () => {
     for (const text of [
-      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "input_token=120/4096", "token=null", "{input_token=120,output_token=54}", "input_token=5;output_token=7|url=https://a.test/v1", "https://a.test/?input_token=120#uso", '{"text":"input_token=120"}', `https://api.test/usage?input_token=120&text=${"x".repeat(400)}`, "if (ready&&token===expected) doSomething();", "if (ready&&token==expected) x();", "const token=next;", "Usage(input_token=120, output_token=54)", "https://a.test/cost?input_token=120&output_token=54", 'log: "input_token":"120", x', "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
+      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "input_token=120/4096", "token=null", `env "node" -e 'const token=lexer.next();'`, "{input_token=120,output_token=54}", "input_token=5;output_token=7|url=https://a.test/v1", "https://a.test/?input_token=120#uso", '{"text":"input_token=120"}', `https://api.test/usage?input_token=120&text=${"x".repeat(400)}`, "if (ready&&token===expected) doSomething();", "if (ready&&token==expected) x();", "const token=next;", "Usage(input_token=120, output_token=54)", "https://a.test/cost?input_token=120&output_token=54", 'log: "input_token":"120", x', "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
       "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token=tokens[i+1];", "token=f(g(x, y), 3);", "token=soma(a + b)", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
@@ -477,6 +481,12 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
       redact(text);
       const elapsed = cpuMs() - started;
       assert.ok(elapsed < 2000, `${piece}: ${elapsed.toFixed(0)} ms`);
+    }
+    // Aspa que não fecha depois de export: já foi exponencial.
+    for (const text of [`export "${"a".repeat(200_000)}`, 'export "A=a'.repeat(20_000), `export "A=${"\\\\a".repeat(50_000)}`]) {
+      const from = cpuMs();
+      redact(text);
+      assert.ok(cpuMs() - from < 2000);
     }
     // Aspa seguida de muitos espaços no cabeçalho: já foi quadrático.
     const start = cpuMs();
