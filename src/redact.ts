@@ -52,7 +52,7 @@ const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 const COUNT_KEY = new RegExp(`${USAGE_COUNT}$`);
 const COUNT_PREFIX = new RegExp(String.raw`${USAGE_COUNT}\\*["']?\s*[:=]\s*\\*["']?$`);
 const isCount = (prefix: string, value: string, at: number, text: string): boolean =>
-  value.length < 200 && /^\d+(?:\/\d+)?(?![\w-])/.test(value) && COUNT_PREFIX.test(text.slice(Math.max(0, at - 40), at) + prefix);
+  /^\d+(?:\/\d+)?(?:[)\]};,&|]|\.?$)/.test(value) && COUNT_PREFIX.test(text.slice(Math.max(0, at - 40), at) + prefix);
 /** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd), ${{ secrets.X }}): não é o segredo. */
 const REFERENCE = /^(?:\$\{\{$|\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;,]*(?:&[\w.-]+=.*)?$/;
 
@@ -79,8 +79,10 @@ const trimEnd = (value: string, chars: string): string => {
   return value.slice(0, end);
 };
 const TRAILING = ";,)]}>|&";
+/** No shell, 'minha senha'RESTO é uma palavra só: o que vem colado depois da aspa que fecha também é segredo. */
+const SHELL_WORD = /["'](?=[\w$'"@#%^*~!./-])(?:'[^'\n]*'|"[^"\n]*"|[^\s'"]+)*/y;
 /** Já redigido: redigir de novo não muda nada. */
-const REDACTED = /^["'`]?<redacted>["'`;,)\]}>|&]*$/;
+const REDACTED = /^["'`]?(?:<redacted>["'`]?)+[;,)\]}>|&]*$/;
 
 /**
  * Trechos a esconder. Toda regra lê o texto original e só marca: a saída de uma nunca esconde da outra o nome do campo vizinho.
@@ -89,6 +91,7 @@ function secretSpans(text: string): [number, number][] {
   const spans: [number, number][] = [];
   /** `keep` decide se o valor (o que vem depois do prefixo) não é segredo; `trailing` é pontuação do texto, não do valor. */
   const mark = (re: RegExp, keep?: (value: string, prefix: string, at: number) => boolean, trailing = ""): void => {
+    let extended = 0;
     re.lastIndex = 0;
     for (let m = re.exec(text); m; m = re.exec(text)) {
       if (!m[0]) { re.lastIndex++; continue; }
@@ -97,10 +100,16 @@ function secretSpans(text: string): [number, number][] {
       const value = m[0].slice(prefix.length);
       if (!value) continue;
       const start = m.index + prefix.length;
-      if (isCount(prefix, value, m.index, text) || REDACTED.test(value) || keep?.(value, prefix, m.index)) {
-        // O valor que fica pode conter o nome do próximo campo.
-        if (value.length < 200 && prefix) re.lastIndex = start;
-      } else spans.push([start, start + (trimEnd(value, trailing).length || value.length)]);
+      // Valor longo nunca é exceção: teria de ser relido campo a campo, em tempo quadrático.
+      if (value.length < 200 && (isCount(prefix, value, m.index, text) || REDACTED.test(value) || keep?.(value, prefix, m.index))) {
+        if (prefix) re.lastIndex = start; // o valor que fica pode conter o nome do próximo campo
+        continue;
+      }
+      const end = start + (trimEnd(value, trailing).length || value.length);
+      spans.push([start, end]);
+      if (end <= extended) continue;
+      SHELL_WORD.lastIndex = end;
+      if (SHELL_WORD.test(text)) spans.push([end + 1, extended = SHELL_WORD.lastIndex]); // a aspa que fecha fica: redigir de novo não muda nada
     }
   };
   for (const re of PATTERNS) mark(re);
@@ -118,7 +127,7 @@ function secretSpans(text: string): [number, number][] {
   // Credencial Basic é sempre usuário:senha em base64; assim "Basic authentication" fica.
   mark(BASIC, (value) => !Buffer.from(value.replaceAll("\\", ""), "base64").includes(":"));
   const joined = (value: string, prefix: string, at: number): boolean => {
-    const word = trimEnd(value, TRAILING);
+    const word = trimEnd(value, ";,)]}");
     if (REFERENCE.test(value) || /^(?:null|true|false|undefined|None)?$/.test(word)) return true;
     // Palavra curta seguida de `;`, `,` ou `)` é nome de variável em código, se nada disser que é atribuição.
     return word !== value && word.length < 6 && /^[a-z]+$/i.test(word) && !/^(?:TOKEN=|-)/.test(prefix) && !EXPLICIT.test(text.slice(Math.max(0, at - 200), at));
