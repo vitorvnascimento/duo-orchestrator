@@ -121,6 +121,8 @@ switch (scenario) {
   case "model-fallback":
   case "overage": {
     emit(init);
+    // Ponto de encontro: segura o executor até o teste criar o arquivo.
+    if (process.env.FAKE_CLAUDE_HOLD) while (!existsSync(process.env.FAKE_CLAUDE_HOLD)) await sleep(50);
     if (process.env.FAKE_CLAUDE_INIT_DELAY_MS) await sleep(Number(process.env.FAKE_CLAUDE_INIT_DELAY_MS));
     const files = applyWrites();
     emit({

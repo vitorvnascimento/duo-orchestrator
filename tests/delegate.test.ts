@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { isPidAlive } from "../src/adapters/process.js";
 import { applyTask, patchChangesGitlink, refreshInterrupted } from "../src/orchestration/control.js";
@@ -1531,17 +1531,21 @@ it("persiste a ponte antes de publicar o slot, inclusive antes de iniciar o exec
 it("quatro executores verificam patches próprios no mesmo run com deriva externa", async () => {
   const s = setup();
   const seed = await run(s, baseRequest("codex", { kind: "review" }));
+  // Só um ponto de encontro garante os quatro abertos juntos: com a máquina cheia, um terminava antes de o outro abrir.
+  const hold = join(dirname(s.root), `${basename(s.root)}-liberar`);
   const pending = Array.from({ length: 4 }, (_, i) => run(s, baseRequest("codex", {
     runId: seed.summary.runId, taskKey: `paralelo-${i}`, isolation: "worktree", scope: { allowedPaths: ["src/"] },
-  }), { FAKE_CLAUDE_INIT_DELAY_MS: "2500", FAKE_WRITE: JSON.stringify({ [`src/parte-${i}.ts`]: `export const parte = ${i};\n` }) }));
+  }), { FAKE_CLAUDE_HOLD: hold, FAKE_WRITE: JSON.stringify({ [`src/parte-${i}.ts`]: `export const parte = ${i};\n` }) }));
   let active = 0;
-  for (let i = 0; i < 1000; i++) {
+  for (let i = 0; i < 4000; i++) {
     active = activeSlots(s.root).length;
     if (active === 4) break;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   s.write("src/util.ts", "trabalho do cérebro durante execução\n");
+  writeFileSync(hold, "");
   const results = await Promise.all(pending);
+  rmSync(hold);
   assert.equal(active, 4);
   for (const [i, out] of results.entries()) {
     assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
