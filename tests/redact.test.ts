@@ -216,6 +216,24 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ['"token": "fake fake"', '"token": "<redacted>"'],
     ["{\\\"token\\\":\\\"FAKEFAKE1234\\\"}", "{\\\"token\\\":\\\"<redacted>\\\"}"],
     ["postgres://user:FAKEPASS123@host/db", "postgres://user:<redacted>@host/db"],
+    ["postgres://o'connor:FAKEPASS@host/db e postgres://user:p'ass@host/db", "postgres://o'connor:<redacted>@host/db e postgres://user:<redacted>@host/db"],
+    ["['postgres://user:FAKEPASS@host/db', 'a@b']", "['postgres://user:<redacted>@host/db', 'a@b']"],
+    ["smtp://eu@exemplo.com:FAKEPASS@smtp.exemplo.com:587", "smtp://eu@exemplo.com:<redacted>@smtp.exemplo.com:587"],
+    ["token: abcdefghijklmnopqrstuvwxyzABCA==", "token: <redacted>"],
+    ["token: abcdefghijklmnopqrstuvwxyzABCDEF.", "token: <redacted>"],
+    ["token: 123456789:AAfake-FAKE_fake", "token: <redacted>"],
+    ["token: fa!ke$1@fake fim", "token: <redacted> fim"],
+    ["token= 123456", "token= <redacted>"],
+    ["token=$2b$10$fakefakefake", "token=<redacted>"],
+    ["token={fake1234", "token=<redacted>"],
+    ["https://api.test/?token=abc123&mode=debug#fim", "https://api.test/?token=<redacted>&mode=debug#fim"],
+    ["https://api.test/?a=1&api_key=abc,defghij&input_tokens=120", "https://api.test/?a=1&api_key=<redacted>&input_tokens=120"],
+    ["https://api.test/#access_token=abc123&expires=60", "https://api.test/#access_token=<redacted>&expires=60"],
+    ["token=abc12345&input_tokens=120", "token=<redacted>&input_tokens=120"],
+    ["Authorization: ApiKey fakefake12", "Authorization: <redacted> <redacted>"],
+    ["Authorization: Token fakefake12", "Authorization: Token <redacted>"],
+    ["`Authorization: Basic ZmFrZTpmYWtl`", "`Authorization: Basic <redacted>`"],
+    ["Basic ZmFrZTpmYWtl", "Basic <redacted>"],
     ["redis://:fake@host:6379 e https://u:fa@ke@h/x", "redis://:<redacted>@host:6379 e https://u:<redacted>@h/x"],
   ];
   for (const [text, expected] of cases) {
@@ -232,11 +250,41 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     assert.deepEqual(JSON.parse(createStreamRedactor()(JSON.stringify(value))), expected);
   });
 
+  it("Digest e AWS4: os parâmetros do cabeçalho saem inteiros", () => {
+    for (const text of ['Authorization: Digest username="fake", response="fakefake"', "Authorization: AWS4-HMAC-SHA256 Credential=fake/x, Signature=fakefake"]) {
+      for (const out of outputs(text)) assert.doesNotMatch(out, /fake/, out);
+    }
+  });
+
+  it("cabeçalho em lista, em par e com barra escapada no JSON de dentro", () => {
+    const aws = `abcd/${"A".repeat(35)}`;
+    const value = {
+      Authorization: ["Basic ZmFrZTpmYWtl"], headers: [["Authorization", "Basic ZmFrZTpmYWtl"]], har: { name: "Authorization", value: "Basic ZmFrZTpmYWtl" },
+      inner: JSON.stringify({ env: `AWS_SECRET_ACCESS_KEY=${aws}`, url: "postgres://user:FAKEPASS@host/db" }).replaceAll("/", "\\/"),
+      solto: `log: AWS_SECRET_ACCESS_KEY=${aws} postgres://user:FAKEPASS@host/db`.replaceAll("/", "\\/"),
+    };
+    const event = JSON.stringify({ type: "item.completed", item: { type: "mcp_tool_call", arguments: value } });
+    for (const out of [JSON.stringify(redactDeep(value)), redact(JSON.stringify(value)), sanitizeEventLine("codex", event, createStreamRedactor())]) {
+      assert.doesNotMatch(out, /ZmFrZTpmYWtl|FAKEPASS|AAAAA/, out);
+      JSON.parse(out);
+    }
+  });
+
+  it("redact() em texto JSON continua válido, preserva os vizinhos e só reescreve o que mudou", () => {
+    assert.equal(redact('{"text":"token=","input_tokens":12}'), '{"text":"token=","input_tokens":12}');
+    assert.equal(redact('{"text":"password=","input_tokens":12}'), '{"text":"password=","input_tokens":12}');
+    assert.equal(redact('{"token":12345678,"fim":1}'), '{"token":"<redacted>","fim":1}');
+    const spaced = '{ "n": 12345678901234567890, "a": "b" }';
+    assert.equal(redact(spaced), spaced);
+    assert.equal(redact(`${"[".repeat(100_000)}token=FAKEFAKE1234`).includes("FAKEFAKE"), false);
+    assert.equal(redact(`${"[".repeat(100_000)}"token=FAKEFAKE1234"${"]".repeat(100_000)}`).includes("FAKEFAKE"), false);
+  });
+
   it("não apaga contagem de uso, URL sem senha nem código comum", () => {
     for (const text of [
       '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
-      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);
@@ -247,7 +295,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
   });
 
   it("entrada hostil de 1 MB não trava o redator", () => {
-    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   "]) {
+    for (const piece of ["token=", "token:1", "token = a1", "://a:", "a://b:c", "authorization: Basic ", "token   ", "token:1(", "?token=", "Basic a", "authorization: Digest ", "'a://", "token: a/", "token=\\/"]) {
       const text = piece.repeat(Math.ceil(1024 * 1024 / piece.length)) + "(";
       const started = performance.now();
       redact(text);

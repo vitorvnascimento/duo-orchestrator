@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, existsSync, fstatSync, fsyncSync, linkSync, 
 import { dirname, join } from "node:path";
 import { duoDir } from "../paths.js";
 import { isPidAlive } from "../adapters/process.js";
-import { redactDeep } from "../redact.js";
+import { redact, redactDeep } from "../redact.js";
 import { chainStatus, maxEffort, maxTier } from "../orchestration/chain.js";
 import { assessComplexity } from "../orchestration/complexity.js";
 import type { Chain, DelegationRequest, Run, Task } from "./types.js";
@@ -312,7 +312,10 @@ export class Store {
   }
   saveTask(task: Task): void {
     task.updatedAt = new Date().toISOString();
-    writeJsonAtomic(join(this.taskDir(task.runId, task.taskId), "task.json"), redactDeep(task));
+    const safe = redactDeep(task);
+    // Aqui a chave é um caminho: o hash de `src/get-token` não é um segredo, e sem ele o apply acusa mudança que não houve.
+    if (safe.base && task.base) safe.base.hashes = Object.fromEntries(Object.entries(task.base.hashes).map(([path, hash]) => [redact(path), hash]));
+    writeJsonAtomic(join(this.taskDir(task.runId, task.taskId), "task.json"), safe);
     const chain = this.loadChain(task.runId, task.selection?.chainId ?? task.taskId);
     if (!chain) return;
     this.updateChain(task.runId, chain.chainId, (fresh) => {

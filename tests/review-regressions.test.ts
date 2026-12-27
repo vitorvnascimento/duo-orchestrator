@@ -11,7 +11,7 @@ import { isPidAlive } from "../src/adapters/process.js";
 import { parseArgs } from "../src/cli/args.js";
 import { loadConfig } from "../src/config.js";
 import { captureState, diffAgainstSnapshot, diffStates, dirtyPaths, gitlinks, listFiles } from "../src/git.js";
-import { acceptTask, cancelRun } from "../src/orchestration/control.js";
+import { acceptTask, applyTask, cancelRun } from "../src/orchestration/control.js";
 import { delegate } from "../src/orchestration/delegate.js";
 import { imageInfo } from "../src/orchestration/gemini-image.js";
 import { observeTaskQuota, quotaBlock, quotaStates, saveQuota } from "../src/orchestration/quota.js";
@@ -489,4 +489,15 @@ await discover(loadConfig(${JSON.stringify(s.root)}), ${JSON.stringify(s.root)},
   try { process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL"); } catch { /* já saiu */ }
   assert.equal(r.error, undefined);
   assert.equal(r.status, 0, String(r.stderr));
+});
+
+it("arquivo chamado get-token mantém o hash no registro e o patch dele é aplicado", async () => {
+  s = makeSandbox();
+  s.write("src/get-token", "a\n");
+  s.git("add", "."); s.git("commit", "-qm", "token");
+  const out = await run(baseRequest("claude", { isolation: "worktree", scope: { allowedPaths: ["src/get-token"] }, acceptance: accept("0") }), { FAKE_WRITE: JSON.stringify({ "src/get-token": "b\n" }) });
+  assert.equal(out.summary.state, "succeeded", JSON.stringify(out.summary));
+  const applied = applyTask(s.root, String(out.summary.taskId));
+  assert.equal(applied.ok, true, applied.message);
+  assert.equal(readFileSync(join(s.root, "src/get-token"), "utf8"), "b\n");
 });

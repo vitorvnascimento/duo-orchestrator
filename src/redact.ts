@@ -12,21 +12,42 @@ const PATTERNS: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
-  /(authorization[\\"'\s:=,]+(?:Basic|Token)\s+)[^\s"',}\\]{4,}/gi,
+  /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
+  /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)[^\r\n]+/gi, // vários parâmetros: a linha toda
   // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
-  /(:\/\/[^\s:/?#@"'\\<>]*:)[^\s/?#"'\\<>]+(?=@)/g,
+  // Apóstrofo faz parte da senha, menos quando é ele que abre a URL ('postgres://…').
+  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]+(?=@)/g,
+  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*:)[^\s/?#"'\\]+(?=@)/g,
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
   new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}'?\s*[:=]\s*')(?!')[^'\\\n]*(?:\\.[^'\\\n]*)*(?=')`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
-  new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)[^"\s,}\\]{6,}`, "gi"),
-  // `token` sem aspas é comum em código, e o request.json redigido é relido na retomada. Colado (`token=valor`, env e
-  // query) ou com aspas sem fechar, sai tudo, menos referência ($TOKEN) e operador (==, =>).
-  /(token["']?(?:=["']?|\s*[:=]\s*["']))(?!\$[A-Za-z_{(]|[<>{([=])[^"'\s,}\\]{6,}/gi,
-  // shortcut: com espaço ou dois-pontos, só valor com dígito ou de 24+ caracteres; `token: palavra` curta passa.
-  /(token["']?\s*[:=]\s*)(?:(?=[\w.~+/%-]*\d)[\w.~+/%-]{8,}={0,2}|[\w-]{24,})(?![\w.~+/%=([-])/gi,
+  // `\/` é a barra escapada do JSON; `<redacted>&` já foi tratado em QUERY e o resto da query fica.
+  new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)(?!<redacted>[&#])(?=(?:[^"\s,}\\]|\\/){6})[^"\s,}\\]*(?:\\/[^"\s,}\\]*)*`, "gi"),
 ];
+
+const QUERY = new RegExp(String.raw`([?&#][\w.-]*${SECRET_NAME}=)([^&#\s"'\x60\\<>]+)`, "gi");
+const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]{4,}={0,2})/gi;
+const TOKEN_JOINED = /(token["']?(?:=["'`]?|\s*[:=]\s*["'`]))(?![=>])([^"'`\s,&\\]*(?:\\\/[^"'`\s,&\\]*)*)/gi;
+const TOKEN_LOOSE = /(token["']?\s*[:=]\s*)([^"'`\s,;&|<>(){}[\]\\]+(?:\\\/[^"'`\s,;&|<>(){}[\]\\]*)*)/gi;
+/** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd): não é o segredo. */
+const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;]*$/;
+
+/**
+ * `token` sem aspas é comum em código, e o request.json redigido é relido na retomada. Colado (`token=valor`: env, query,
+ * formulário) sai tudo. shortcut: com espaço ou dois-pontos (`token: valor`), só valor com dígito ou de 24+ caracteres.
+ */
+function redactTokens(text: string): string {
+  return text
+    .replace(TOKEN_JOINED, (match, prefix: string, value: string) =>
+      value.length < 6 || REFERENCE.test(value) || value.startsWith("<redacted>#") ? match : `${prefix}<redacted>`)
+    .replace(TOKEN_LOOSE, (match, prefix: string, value: string, offset: number, whole: string) => {
+      const next = whole[offset + match.length];
+      if (next === "(" || next === "[" || REFERENCE.test(value)) return match; // chamada, índice ou variável
+      return value.length >= 6 && (/\d/.test(value) || /^[\w+/~\\-]{24,}[=.]*$/.test(value)) ? `${prefix}<redacted>` : match;
+    });
+}
 
 const SECRET_ENV_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
 
@@ -144,18 +165,35 @@ export function createStreamRedactor(): (line: string) => string {
   };
 }
 
+/** Texto que é um JSON inteiro: redige valor a valor, para não quebrar a sintaxe. Sem nada a redigir, volta igual. */
+function redactJsonText(text: string): string | undefined {
+  if (!/^\s*[{[]/.test(text)) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const safe = JSON.stringify(redactValues(parsed));
+    return safe === JSON.stringify(parsed) ? text : safe;
+  } catch {
+    return undefined; // não é JSON, ou é aninhado demais para percorrer: vale a redação por texto
+  }
+}
+
 export function redact(text: string): string {
   let out = text;
   for (const value of secretEnvValues()) {
     out = out.split(value).join("<redacted:env>");
   }
   out = redactPrivateKeys(out);
+  const json = redactJsonText(out);
+  if (json !== undefined) return json;
+  out = out.replace(QUERY, (match, prefix: string, value: string) => (REFERENCE.test(value) ? match : `${prefix}<redacted>`));
+  // Credencial Basic é sempre usuário:senha em base64; assim "Basic authentication" fica.
+  out = out.replace(BASIC, (match, prefix: string, value: string) => (Buffer.from(value, "base64").includes(":") ? `${prefix}<redacted>` : match));
   for (const re of PATTERNS) {
     out = out.replace(re, (match, prefix?: unknown) =>
       typeof prefix === "string" && match.startsWith(prefix) ? `${prefix}<redacted>` : "<redacted>",
     );
   }
-  return out;
+  return redactTokens(out);
 }
 
 export function redactDeep<T>(value: T): T {
