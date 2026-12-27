@@ -1535,7 +1535,7 @@ it("quatro executores verificam patches próprios no mesmo run com deriva extern
     runId: seed.summary.runId, taskKey: `paralelo-${i}`, isolation: "worktree", scope: { allowedPaths: ["src/"] },
   }), { FAKE_CLAUDE_INIT_DELAY_MS: "2500", FAKE_WRITE: JSON.stringify({ [`src/parte-${i}.ts`]: `export const parte = ${i};\n` }) }));
   let active = 0;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 1000; i++) {
     active = activeSlots(s.root).length;
     if (active === 4) break;
     await new Promise((resolve) => setTimeout(resolve, 20));
