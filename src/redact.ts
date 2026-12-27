@@ -37,10 +37,10 @@ const PATTERNS: RegExp[] = [
 
 // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
 // Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta. No shell, `\$` é parte da senha.
-// Site com porta seguido de outro campo (https://a.test:8443,ana@b.test) não tem senha.
+// Site com porta seguido de um campo de e-mail (https://a.test:8443|email=ana@b.test) não tem senha. Sem o nome do campo, esconde.
 const URL_PASSWORD = [
-  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;](?:[\w.-]{1,64}[=:])?[\w.+-]{1,64}@[\w.-]{1,255}(?:[\s,;|]|$)))(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
-  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;](?:[\w.-]{1,64}[=:])?[\w.+-]{1,64}@[\w.-]{1,255}(?:[\s,;|]|$)))(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
+  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;](?:e-?mail|user|author)[=:][\w.+-]{1,64}@[\w.-]{1,255}(?:[\s,;|]|$)))(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
+  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;](?:e-?mail|user|author)[=:][\w.+-]{1,64}@[\w.-]{1,255}(?:[\s,;|]|$)))(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
 ];
 const URL_TEXT = [
   /(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s"`\\]*(?:\\\/[^\s"`\\]*)*/g,

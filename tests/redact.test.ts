@@ -278,6 +278,9 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["token=abc123|input_tokens:411|url:https://a.test/v1", "token=<redacted>|input_tokens:411|url:https://a.test/v1"],
     ['Authorization: Digest realm="A | b=B", response="fake12" | input_tokens=4', "Authorization: <redacted> <redacted>| input_tokens=4"],
     ['Authorization: Digest realm="A | b=B, response=fake12', "Authorization: <redacted> <redacted>"],
+    ["https://ana.silva:2026,FAKE@db.test", "https://ana.silva:<redacted>@db.test"],
+    ["curl 'https://ana.silva:2026,FAKE@db.test' -v", "curl 'https://ana.silva:<redacted>@db.test' -v"],
+    ["git clone https://ana.silva:2026|FAKE@db.test x", "git clone https://ana.silva:<redacted>@db.test x"],
     ["https://ana.silva:2026,FAKE@db.test/path", "https://ana.silva:<redacted>@db.test/path"],
     ["token=abc|FAKEFAKE==", "token=<redacted>"],
     ["DEPLOY_TOKEN=abc|FAKE:FAKE", "DEPLOY_TOKEN=<redacted>"],
@@ -377,7 +380,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
 
   it("não apaga contagem de uso, URL sem senha nem código comum", () => {
     for (const text of [
-      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "input_token=120/4096", "url=https://a.test:8443|email=ana@b.test", "2026-12-27,https://a.test:8443,ana@b.test,200", "token=null", "const token=next;", "Usage(input_token=120, output_token=54)", "https://a.test/cost?input_token=120&output_token=54", 'log: "input_token":"120", x', "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
+      '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890", "input_token=120", "input_token=120/4096", "url=https://a.test:8443|email=ana@b.test", "token=null", "const token=next;", "Usage(input_token=120, output_token=54)", "https://a.test/cost?input_token=120&output_token=54", 'log: "input_token":"120", x', "total_token: 1234567", "output_token=54&x=1", "https://a.test/?shipping=1&mapping=2",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
       "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "for(let token=tokens[i];token;token=tokens[++i]){emit(token)}", "const token=tokens[i];", "token=tokens[i+1];", "token=f(g(x, y), 3);", "token=soma(a + b)", "token = decodeBase64(a + b)", "token=ler('x')", "const token=read(input, 3);", "token: request.headers.authorization", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
