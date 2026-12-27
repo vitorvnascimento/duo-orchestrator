@@ -400,7 +400,7 @@ it("texto que termina em nome de segredo não quebra o registro nem engole o viz
 });
 
 it("segredo entre aspas sai inteiro, com espaço, vírgula, aspas ou barra", () => {
-  assert.equal(redact("password='lua cheia' fim"), "password=<redacted> fim");
+  assert.equal(redact("password='lua cheia' fim"), "password='<redacted>' fim");
   assert.equal(redact(`password="${"a b".repeat(3_000_000)}" fim`), 'password="<redacted>" fim');
   for (const secret of ["lua cheia 2026!", "segredo restante", "a, b, c", 'tem "aspas" dentro', "barra \\ no meio", "abc"]) {
     const parts = secret.split(/[^\p{L}\d]+/u).filter((w) => w.length > 2);
