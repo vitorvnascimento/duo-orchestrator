@@ -46,7 +46,7 @@ const URL_TEXT = [
   /(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s"'`\\]*(?:\\\/[^\s"'`\\]*)*/g,
   /(?<![\w.%~/-])\/[\w.%~/-]*\?[^\s"'`\\]*/g, // relativa: GET /cb?token=…
 ];
-const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|${QUERY_NAME})=)([^&#]*)`, "gi");
+const QUERY = new RegExp(String.raw`((?<!&)[?&#](?:[\w.%[\]-]*${SECRET_NAME}|${QUERY_NAME}|[\w.%[\]-]+(?==<redacted>))=)([^&#]*)`, "gi");
 const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 
 const COUNT_KEY = new RegExp(`${USAGE_COUNT}$`);
@@ -59,12 +59,15 @@ const REFERENCE = /^(?:\$\{\{$|\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z]
 // `token` sem aspas é comum em código, e o request.json redigido é relido na retomada. Colado (`token=valor`) sai tudo até o
 // espaço ou a aspa, junto com o que estiver colado depois. shortcut: com espaço ou dois-pontos (`token: valor`), só valor com
 // dígito ou com 24+ caracteres seguidos sem ponto.
-const JOINED_VALUE = String.raw`([^"'\x60\s\\]*(?:(?:\\/|'(?=\w))[^"'\x60\s\\]*)*)`;
+const JOINED_VALUE = String.raw`([^"'\x60\s\\]*(?:(?:\\+[^\w\s"'\x60\\]|'(?=\w))[^"'\x60\s\\]*)*)`; // `\/` do JSON e `\!` do shell; `\n` e `\"` encerram
+const GLUED = new RegExp(JOINED_VALUE, "y");
 /** Antes de `token=`: query, aspas, argumento de formulário do curl ou cookie. É atribuição explícita, não código. */
 const EXPLICIT = /(?:[?&"'`]|(?:^|\s)(?:-d|-F|--data[\w-]*|--form[\w-]*)[ =]?|(?:export|env|set)\s+|cookie:[^\n]*)[\w.-]*$/i;
 /** Variável de ambiente (DEPLOY_TOKEN=…), argumento de formulário do curl e cookie: nunca é código. */
 const TOKEN_ENV = new RegExp(String.raw`(TOKEN=(?!=)["'\x60]?)${JOINED_VALUE}`, "g");
-const TOKEN_FORM = new RegExp(String.raw`((?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =])["']?[\w.-]{0,64}token=|token=(?<=(?:(?<!&)&[\w.-]{0,64}|cookie:[^\n]{0,500})token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])))${JOINED_VALUE}`, "gi");
+const TOKEN_FORM = new RegExp(String.raw`((?:(?<!\S)(?:-[dF][ =]?|--(?:data|form)[\w-]{0,20}[ =])["']?[\w.-]{0,64}token=|token=(?<=(?<!&)&[\w.-]{0,64}token=)|token=(?<=&&[\w.-]{0,64}token=)(?![=>])))${JOINED_VALUE}`, "gi");
+const COOKIE = /cookie:[^\n]*/gi;
+const COOKIE_TOKEN = new RegExp(String.raw`(token=)${JOINED_VALUE}`, "gi");
 const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou número: "9x-Yz" não é argumento
 /** Só chamada ou índice completo (token=ler(x); token=tokens[i];) conta como código; o resto é tratado como segredo. */
 const CODE = String.raw`[A-Za-z_$][\w$.]*(?:\(["'\x60]|(?:\((?:${ARG}(?:(?:,\s?|\s[+-]\s)${ARG})*)?\)|\[(?:(?:\+\+|--)?[A-Za-z_$][\w$.]*(?:[+-]\d+)?|\d+)\])(?=[;,)\]}.\s"'\x60]|$))`;
@@ -75,12 +78,12 @@ const TOKEN_LOOSE = /(token["']?\s*[:=](?![=>])\s*)(?![A-Za-z_$][\w$.]*(?:\([^\n
 /** Tira pontuação do fim. Laço, e não regex com `+$`, que fica quadrático num valor de vários MB. */
 const trimEnd = (value: string, chars: string): string => {
   let end = value.length;
-  while (end && chars.includes(value[end - 1]!)) end--;
+  while (end && chars.includes(value[end - 1]!) && !value.endsWith("<redacted>", end)) end--;
   return value.slice(0, end);
 };
 const TRAILING = ";,)]}>|&";
 /** No shell, 'minha senha'RESTO é uma palavra só: o que vem colado depois da aspa que fecha também é segredo. */
-const SHELL_WORD = /["'](?=[\w$'"@#%^*~!./-])(?:'[^'\n]*'|"[^"\n]*"|[^\s'"]+)*/y;
+const SHELL_WORD = /["'](?=[^\s,;:)\]}&|<>=\\])(?:'[^'\n]*'|"[^"\n]*"|[^\s'"]+|["'](?=[^\s'"]))*/y;
 /** Já redigido: redigir de novo não muda nada. */
 const REDACTED = /^["'`]?(?:<redacted>["'`]?)+[;,)\]}>|&]*$/;
 
@@ -89,15 +92,15 @@ const REDACTED = /^["'`]?(?:<redacted>["'`]?)+[;,)\]}>|&]*$/;
  */
 function secretSpans(text: string): [number, number][] {
   const spans: [number, number][] = [];
-  /** `keep` decide se o valor (o que vem depois do prefixo) não é segredo; `trailing` é pontuação do texto, não do valor. */
-  const mark = (re: RegExp, keep?: (value: string, prefix: string, at: number) => boolean, trailing = ""): void => {
+  /** `keep` decide se o valor (o que vem depois do prefixo) não é segredo; `trailing` é pontuação do texto, não do valor; `glued` esconde também o que vier colado. */
+  const mark = (re: RegExp, keep?: (value: string, prefix: string, at: number) => boolean, trailing = "", glued = false): void => {
     let extended = 0;
     re.lastIndex = 0;
     for (let m = re.exec(text); m; m = re.exec(text)) {
       if (!m[0]) { re.lastIndex++; continue; }
       const group = m.slice(1).find((g) => g !== undefined);
       const prefix = group !== undefined && m[0].startsWith(group) ? group : "";
-      const value = m[0].slice(prefix.length);
+      let value = m[0].slice(prefix.length);
       if (!value) continue;
       const start = m.index + prefix.length;
       // Valor longo nunca é exceção: teria de ser relido campo a campo, em tempo quadrático.
@@ -105,8 +108,14 @@ function secretSpans(text: string): [number, number][] {
         if (prefix) re.lastIndex = start; // o valor que fica pode conter o nome do próximo campo
         continue;
       }
+      if (glued) {
+        GLUED.lastIndex = start + value.length;
+        value += GLUED.exec(text)![0];
+      }
       const end = start + (trimEnd(value, trailing).length || value.length);
       spans.push([start, end]);
+      // O fim do valor pode ser o nome do próximo campo (a=1&password= valor): relê só ele, para o tempo seguir linear.
+      if (prefix && !/["'`]$/.test(prefix)) re.lastIndex = Math.max(start, start + value.length - 64);
       if (end <= extended) continue;
       SHELL_WORD.lastIndex = end;
       if (SHELL_WORD.test(text)) spans.push([end + 1, extended = SHELL_WORD.lastIndex]); // a aspa que fecha fica: redigir de novo não muda nada
@@ -117,7 +126,8 @@ function secretSpans(text: string): [number, number][] {
   for (const re of URL_TEXT) {
     for (const url of text.matchAll(re)) {
       for (const param of url[0].matchAll(QUERY)) {
-        if (!param[2] || REDACTED.test(param[2]) || REFERENCE.test(param[2]) || isCount(param[1]!, param[2], param.index, url[0])) continue;
+        const rest = url[0].slice(param.index + param[1]!.length);
+        if (!param[2] || REDACTED.test(rest) || REFERENCE.test(param[2]) || isCount(param[1]!, param[2], param.index, url[0])) continue;
         const start = url.index + param.index + param[1]!.length;
         spans.push([start, Math.max(start + 1, url.index + trimEnd(url[0], TRAILING).length)]);
         break;
@@ -133,7 +143,14 @@ function secretSpans(text: string): [number, number][] {
     return word !== value && word.length < 6 && /^[a-z]+$/i.test(word) && !/^(?:TOKEN=|-)/.test(prefix) && !EXPLICIT.test(text.slice(Math.max(0, at - 200), at));
   };
   for (const re of [TOKEN_ENV, TOKEN_FORM, TOKEN_JOINED, TOKEN_QUOTED]) mark(re, joined, ";,");
-  mark(TOKEN_LOOSE, (value) => REFERENCE.test(value) || value.length < 6 || !(/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)));
+  for (const header of text.matchAll(COOKIE)) {
+    for (const cookie of header[0].matchAll(COOKIE_TOKEN)) {
+      const value = trimEnd(cookie[2]!, ";,");
+      const start = header.index + cookie.index + cookie[1]!.length;
+      if (!REDACTED.test(value) && !REFERENCE.test(value) && !/^(?:null|true|false|undefined|None)?$/.test(value)) spans.push([start, start + value.length]);
+    }
+  }
+  mark(TOKEN_LOOSE, (value) => REFERENCE.test(value) || value.length < 6 || !(/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)), TRAILING, true);
   return spans;
 }
 
