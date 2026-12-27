@@ -29,17 +29,18 @@ const PATTERNS: RegExp[] = [
   // No shell a barra não escapa a aspa simples: em 'senha\' o valor termina ali.
   new RegExp(String.raw`(${SECRET_NAME}\s*=\s*')(?!'|<redacted>')[^'\n]+`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
-  // Depois dos valores entre aspas, que já saíram inteiros: cabeçalho sem aspa que o feche vai até o fim da linha ou o próximo campo (` | `).
-  /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?!<redacted>)[^\r\n|]+(?:\|(?!\s)[^\r\n|]*)*/gi,
+  // Depois dos valores entre aspas, que já saíram inteiros: cabeçalho sem aspa que o feche vai até o fim da linha ou o próximo campo (`| nome=`) fora de aspas.
+  /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)(?!<redacted>)[^\r\n|"]*(?:(?:"[^"\r\n]*"?|\|(?![ \t]*[\w.-]+[=:]))[^\r\n|"]*)*/gi,
   // `\/` é a barra escapada do JSON; `<redacted>&` já foi tratado como query de URL, e o resto dela fica.
   new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)(?!<redacted>[&#>])(?=(?:[^"\s,}\\]|\\/){6})[^"\s,}\\]*(?:\\/[^"\s,}\\]*)*`, "gi"),
 ];
 
 // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
 // Apóstrofo faz parte da URL, menos quando é ele que a abre ('postgres://…'); aí só o escapado (\') conta. No shell, `\$` é parte da senha.
+// Site com porta seguido de outro campo (https://a.test:8443,ana@b.test) não tem senha.
 const URL_PASSWORD = [
-  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)(?!\d{1,5}[|,;&][\w.-]+[=:])[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
-  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)(?!\d{1,5}[|,;&][\w.-]+[=:])[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
+  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;]))(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]*(?:\\+[^\s\w/"\\][^\s/?#"\\]*)*(?=@)/g,
+  /((?<!https?(?=:\/\/(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}[|,;]))(?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*(?:\\'[^\s:/?#"'\\]*)*:)[^\s/?#"'\\]*(?:\\+[^\s\w/"\\][^\s/?#"'\\]*)*(?=@)/g,
 ];
 const URL_TEXT = [
   /(?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s"`\\]*(?:\\\/[^\s"`\\]*)*/g,
@@ -61,9 +62,11 @@ const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
 // Valor colado em `token=`. "&", ";", "," e "|" só terminam quando vem outro parâmetro; apóstrofo, quando não vem letra depois.
 const PARAM = String.raw`[\w.%[\]-]{1,64}=(?![=\s"']|$)`;
 const PLAIN = String.raw`[^"'\x60\s,;&|\\]*`;
-const JOINED_VALUE = String.raw`(${PLAIN}(?:(?:\\/|'(?=\w)|;(?!\s|$|${PARAM})|,(?!\s|$|[\w.-]{1,64}[=:])|[&|](?!${PARAM}))${PLAIN})*)`;
+const JOINED_VALUE = String.raw`(${PLAIN}(?:(?:\\/|'(?=\w)|;(?!\s|$|${PARAM})|,(?!\s|$|[\w.-]{1,64}[=:])|&(?!${PARAM})|\|(?![\w.-]{1,64}[=:]))${PLAIN})*)`;
 /** Variável de ambiente (DEPLOY_TOKEN=…): nunca é código. */
 const TOKEN_ENV = new RegExp(String.raw`(TOKEN=(?!=|<redacted>[&#>])["'\x60]?)${JOINED_VALUE}`, "g");
+/** Argumento de formulário do curl e cookie: também nunca é código (token=T3mp(2026)). */
+const TOKEN_FORM = new RegExp(String.raw`((?:(?<!\S)(?:-d|-F|--data[\w-]*|--form[\w-]*)[ =]?["']?|cookie:\s*)[\w.-]*token=(?!<redacted>))${JOINED_VALUE}`, "gi");
 const ARG = String.raw`(?:[A-Za-z_$][\w$.()[\]]*|\d+)`; // nome, chamada ou número: "9x-Yz" não é argumento
 /** Só chamada ou índice completo (token=ler(x); token=tokens[i];) conta como código; o resto é tratado como segredo. */
 const CODE = String.raw`[A-Za-z_$][\w$.]*(?:\(["'\x60]|(?:\((?:${ARG}(?:(?:,\s?|\s[+-]\s)${ARG})*)?\)|\[(?:(?:\+\+|--)?[A-Za-z_$][\w$.]*(?:[+-]\d+)?|\d+)\])(?=[;,)\]}.\s"'\x60]|$))`;
@@ -89,13 +92,14 @@ function redactTokens(text: string): string {
   const joined = (match: string, prefix: string, value: string, offset: number, whole: string): string => {
     // Variável de ambiente e parâmetro de query ou formulário são atribuições explícitas: sai até valor curto.
     const next = whole[offset + match.length] ?? "";
-    const explicit = prefix.startsWith("TOKEN=") || next === "&" || EXPLICIT.test(whole.slice(Math.max(0, offset - 200), offset));
+    const explicit = /^(?:TOKEN=|-|[Cc]ookie)/.test(prefix) || next === "&" || EXPLICIT.test(whole.slice(Math.max(0, offset - 200), offset));
     // Palavra curta seguida de `;`, `,` ou `)` é nome de variável em código; literal também não é segredo.
     const code = !explicit && ((value.length < 6 && /^[a-z]+$/i.test(value) && /[;,)]/.test(next)) || /^(?:null|true|false|undefined|None)[;,)\]}]*$/.test(value) || /^[a-z]{1,5}[)\]}]+$/i.test(value));
     return !value || code || REFERENCE.test(value) || isCount(prefix, value, offset, whole) ? match : `${prefix}<redacted>`;
   };
   return text
     .replace(TOKEN_ENV, joined)
+    .replace(TOKEN_FORM, joined)
     .replace(TOKEN_JOINED, joined)
     .replace(TOKEN_LOOSE, (match, prefix: string, value: string, offset: number, whole: string) =>
       !REFERENCE.test(value) && !isCount(prefix, value, offset, whole) && value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match);
