@@ -44,7 +44,7 @@ On `d64908d`: offline suite 1594 tests, 1593 pass, 0 fail, 1 todo. Real battery 
 
 The Codex review of `d6ccf2f..d64908d` found no remaining problem.
 
-Later the same day, Windows confirmed the fix on `d07c9f3` (`windows-0.7.7-d07c9f3.md`): without it, Codex 0.180.0 wrote outside and reached the network; with it, both were denied. Its offline suite had 2 failures in 1539 tests on a fully loaded PC; both tests passed 3 of 3 times when repeated on a free one, and both passed in the full run on `ba29ea0`.
+Later the same day, Windows confirmed the fix on `d07c9f3` (`windows-0.7.7-d07c9f3.md`): without it, Codex 0.180.0 wrote outside and reached the network; with it, both were denied. Its offline suite had 2 failures in 1539 tests; the load during that run was not measured, but right after it the processor was at 79% to 100%. Repeated with the processor full, the escalation test passed 3 of 3 times and the four-executor test failed 3 of 3; with the processor almost free, the four-executor test passed 3 of 3. That test was then rewritten to wait for a meeting point instead of a time limit, and both passed in the full run on `ba29ea0`.
 
 ## `agy` 1.6.4 (macOS, 2026-12-26)
 
