@@ -234,6 +234,12 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["Authorization: Token fakefake12", "Authorization: Token <redacted>"],
     ["`Authorization: Basic ZmFrZTpmYWtl`", "`Authorization: Basic <redacted>`"],
     ["Basic ZmFrZTpmYWtl", "Basic <redacted>"],
+    ["postgres://u:abc123&token=fakefake@db.local/data", "postgres://u:<redacted>@db.local/data"],
+    ["token: abcdefghijklmnopqrstuvwxyz!", "token: <redacted>"],
+    ["token: abcdefghijklmnopqrstuvwxyz==!", "token: <redacted>"],
+    ["DEPLOY_TOKEN=foo&barabcd", "DEPLOY_TOKEN=<redacted>"],
+    ["DEPLOY_TOKEN=fakefake&barabcd fim", "DEPLOY_TOKEN=<redacted> fim"],
+    ["token=ler();token=fake1234", "token=ler();token=<redacted>"],
     ["redis://:fake@host:6379 e https://u:fa@ke@h/x", "redis://:<redacted>@host:6379 e https://u:<redacted>@h/x"],
   ];
   for (const [text, expected] of cases) {
@@ -274,6 +280,14 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     assert.equal(redact('{"text":"token=","input_tokens":12}'), '{"text":"token=","input_tokens":12}');
     assert.equal(redact('{"text":"password=","input_tokens":12}'), '{"text":"password=","input_tokens":12}');
     assert.equal(redact('{"token":12345678,"fim":1}'), '{"token":"<redacted>","fim":1}');
+    assert.equal(redact('["Authorization","Token fakefake","Host","a.test"]'), '["Authorization","<redacted>","Host","a.test"]');
+    assert.equal(redact('{"name":"Proxy-Authorization","value":"Token fakefake","id":"x"}'), '{"name":"Proxy-Authorization","value":"<redacted>","id":"x"}');
+    assert.equal(redact('{"Authorization":["Token fake","ApiKey fake"],"b":["c"]}'), '{"Authorization":["<redacted>","<redacted>"],"b":["c"]}');
+    assert.equal(redact('{"token":"fakefake","token":null}'), '{"token":"<redacted>","token":null}');
+    assert.equal(redact('{ "id": 9007199254740993, "token" : "fakefake" }'), '{ "id": 9007199254740993, "token" : "<redacted>" }');
+    assert.equal(redact('"Authorization: Digest username=fake1234"'), '"Authorization: <redacted> <redacted>"');
+    assert.equal(redact(`${"[".repeat(10_000)}{"token":12345678}${"]".repeat(10_000)}`), `${"[".repeat(10_000)}{"token":"<redacted>"}${"]".repeat(10_000)}`);
+    assert.doesNotMatch(redact('log: {"Authorization":["Basic YWI\\/OkZBS0V0ZXN0aW5nMTIzNA=="]}'), /ZBS0V/);
     const spaced = '{ "n": 12345678901234567890, "a": "b" }';
     assert.equal(redact(spaced), spaced);
     assert.equal(redact(`${"[".repeat(100_000)}token=FAKEFAKE1234`).includes("FAKEFAKE"), false);
@@ -284,7 +298,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     for (const text of [
       '"input_tokens": 1234567890', "max_tokens=4096", "total_tokens: 123456789", "token_limit=1234567890",
       "https://exemplo.com:8080/a?b=c@d", "http://localhost:3000/@escopo/pacote", "ssh://git@exemplo.com:22/repo", "https://user@exemplo.com/x", "postgres://host:5432/db",
-      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "fetch('http://host:80')",
+      "const token = lexer.next();", "token: string;", "token = decodeBase64(valor)", 'if (token === "user") {', "tokens.map((token) => token.length)", "token=$TOKEN", "token=${{ secrets.X }}", "token=${API_TOKEN}", "token=$(gerar)", "https://a.test/?token=$TOKEN&x=1", "if (token == null)", "token => token.length2", "if(token===token2)", "if(token===123456) return true;", "const token=lexer.next();", "token==token2", "fetch('http://host:80')",
       "Basic authentication", "Authorization: Basic",
     ]) {
       for (const out of outputs(text)) assert.equal(out, text);

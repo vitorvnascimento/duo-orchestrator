@@ -501,3 +501,12 @@ it("arquivo chamado get-token mantém o hash no registro e o patch dele é aplic
   assert.equal(applied.ok, true, applied.message);
   assert.equal(readFileSync(join(s.root, "src/get-token"), "utf8"), "b\n");
 });
+
+it("destino de link simbólico com segredo continua redigido no registro", () => {
+  s = makeSandbox();
+  const store = new Store(s.root), taskId = "task-20261226000000-abcdef", runId = "run-20261226000000-abcdef";
+  const hashes = { "src/get-token": "a".repeat(64), "libs/token": `repo:${"b".repeat(40)}:${"c".repeat(40)}`, atalho: "link:/tmp/token=fakefake", "atalho-token": "link:/tmp/password=fakefake", sumiu: null };
+  store.saveTask({ taskId, runId, base: { head: null, snapshot: null, dirtyInScope: [], hashes }, invocations: 0 } as unknown as Task);
+  const saved = JSON.parse(readFileSync(join(store.taskDir(runId, taskId), "task.json"), "utf8")) as Task;
+  assert.deepEqual(saved.base!.hashes, { ...hashes, atalho: "link:/tmp/token=<redacted>", "atalho-token": "link:/tmp/password=<redacted>" });
+});

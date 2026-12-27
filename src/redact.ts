@@ -14,23 +14,26 @@ const PATTERNS: RegExp[] = [
   /(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi,
   /(authorization[\\"'`\s:=,]+(?:Basic|Token|Api-?Key|Negotiate|NTLM)\s+)[^\s"'`,}\\]+(?:\\\/[^\s"'`,}\\]*)*/gi,
   /(authorization[\\"'`\s:=,]+(?:Digest|Hawk|OAuth|AWS4-HMAC-SHA256)\s+)[^\r\n]+/gi, // vários parâmetros: a linha toda
-  // Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
-  // Apóstrofo faz parte da senha, menos quando é ele que abre a URL ('postgres://…').
-  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]+(?=@)/g,
-  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*:)[^\s/?#"'\\]+(?=@)/g,
   // Valor entre aspas sai inteiro (senha com espaço, vírgula ou aspas escapadas), no JSON e no JSON dentro de uma string.
   // Laço por trecho, não por caractere: um valor de vários MB estouraria a pilha do motor de regex.
   new RegExp(String.raw`(${SECRET_NAME}"?\s*[:=]\s*")(?!")[^"\\\n]*(?:\\.[^"\\\n]*)*(?=")`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}'?\s*[:=]\s*')(?!')[^'\\\n]*(?:\\.[^'\\\n]*)*(?=')`, "gi"),
   new RegExp(String.raw`(${SECRET_NAME}(?:\\")?\s*[:=]\s*\\")(?!\\")[^"\\\n]*(?:\\\\(?:\\\\|\\"|[^"\\])[^"\\\n]*)*(?=\\")`, "gi"),
   // `\/` é a barra escapada do JSON; `<redacted>&` já foi tratado em QUERY e o resto da query fica.
-  new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)(?!<redacted>[&#])(?=(?:[^"\s,}\\]|\\/){6})[^"\s,}\\]*(?:\\/[^"\s,}\\]*)*`, "gi"),
+  new RegExp(String.raw`("?${ASSIGNED_NAME}"?\s*[:=]\s*"?)(?!<redacted>(?:#|&[\w.-]+=))(?=(?:[^"\s,}\\]|\\/){6})[^"\s,}\\]*(?:\\/[^"\s,}\\]*)*`, "gi"),
 ];
 
+// Senha em URL: usuário:senha@host. Sem "/", "?" e "#", para não confundir porta e caminho (host:3000/@escopo) com senha.
+// Apóstrofo faz parte da senha, menos quando é ele que abre a URL ('postgres://…'). Roda antes da query: a senha pode ter "&".
+const URL_PASSWORD = [
+  /((?<!'[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"\\]*:)[^\s/?#"\\]+(?=@)/g,
+  /((?<='[\w+.-]{1,20}):\\?\/\\?\/[^\s:/?#"'\\]*:)[^\s/?#"'\\]+(?=@)/g,
+];
 const QUERY = new RegExp(String.raw`([?&#][\w.-]*${SECRET_NAME}=)([^&#\s"'\x60\\<>]+)`, "gi");
-const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]{4,}={0,2})/gi;
-const TOKEN_JOINED = /(token["']?(?:=["'`]?|\s*[:=]\s*["'`]))(?![=>])([^"'`\s,&\\]*(?:\\\/[^"'`\s,&\\]*)*)/gi;
-const TOKEN_LOOSE = /(token["']?\s*[:=]\s*)([^"'`\s,;&|<>(){}[\]\\]+(?:\\\/[^"'`\s,;&|<>(){}[\]\\]*)*)/gi;
+const BASIC = /(\bBasic\s+)([A-Za-z0-9+/_-]*(?:\\\/[A-Za-z0-9+/_-]*)*={0,2})/gi;
+// "&" só separa quando vem outro parâmetro (&nome=valor). Comparação (==, =>) e chamada (token=ler()) são código.
+const TOKEN_JOINED = /(token["']?(?:=(?![=>]|[A-Za-z_$][\w$.]*\()["'`]?|\s*[:=]\s*["'`]))([^"'`\s,&\\]*(?:(?:\\\/|&(?![\w.-]{1,64}=[^=\s"']))[^"'`\s,&\\]*)*)/gi;
+const TOKEN_LOOSE = /(token["']?\s*[:=](?![=>])\s*)([^"'`\s,;&|<>(){}[\]\\]+(?:\\\/[^"'`\s,;&|<>(){}[\]\\]*)*)/gi;
 /** Referência inteira a uma variável ou comando ($TOKEN, ${TOKEN}, {token}, $(cmd): não é o segredo. */
 const REFERENCE = /^(?:\$[A-Za-z_]\w*|\$?\{+[A-Za-z_][\w.]*\}+|\$\([a-z][a-z-]*\)?)[)\]/>;]*$/;
 
@@ -45,7 +48,7 @@ function redactTokens(text: string): string {
     .replace(TOKEN_LOOSE, (match, prefix: string, value: string, offset: number, whole: string) => {
       const next = whole[offset + match.length];
       if (next === "(" || next === "[" || REFERENCE.test(value)) return match; // chamada, índice ou variável
-      return value.length >= 6 && (/\d/.test(value) || /^[\w+/~\\-]{24,}[=.]*$/.test(value)) ? `${prefix}<redacted>` : match;
+      return value.length >= 6 && (/\d/.test(value) || /[\w+/~\\-]{24,}/.test(value)) ? `${prefix}<redacted>` : match;
     });
 }
 
@@ -120,17 +123,6 @@ function maskPrivateKeys(parsed: unknown): unknown {
 
 const SECRET_KEY = new RegExp(`${SECRET_NAME}$`, "i");
 
-/** Valor a valor, nunca sobre o JSON serializado: um texto que termina em `secret=` engoliria a vírgula e a aspa seguintes. */
-function redactValues(value: unknown): unknown {
-  if (typeof value === "string") return redact(value);
-  if (Array.isArray(value)) return value.map(redactValues);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-      [redact(key), SECRET_KEY.test(key) && (typeof item === "number" || (typeof item === "string" && item)) ? "<redacted>" : redactValues(item)]));
-  }
-  return value;
-}
-
 function redactPrivateKeys(text: string): string {
   if (!/-----(?:BEGIN|END) (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(text)) return text;
   let parsed: unknown;
@@ -161,19 +153,67 @@ export function createStreamRedactor(): (line: string) => string {
     }
     const safe = mapPrivateKeyStrings(parsed, transform, keyStepper(state));
     if (wasInside && !state.ended) return JSON.stringify({ redacted: "private-key" });
-    return JSON.stringify(redactValues(safe));
+    return redactJson(JSON.stringify(safe));
   };
 }
 
-/** Texto que é um JSON inteiro: redige valor a valor, para não quebrar a sintaxe. Sem nada a redigir, volta igual. */
-function redactJsonText(text: string): string | undefined {
-  if (!/^\s*[{[]/.test(text)) return undefined;
+const AUTH_KEY = /authorization$/i;
+
+/**
+ * Redige um JSON válido no próprio texto: só troca os valores secretos. Chave repetida, número grande e formatação ficam
+ * como chegaram, o que JSON.parse e JSON.stringify não garantem. Sem recursão por nível: aninhamento profundo não estoura.
+ */
+function redactJson(text: string): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  let secret = false; // o valor seguinte pertence a uma chave de segredo
+  let auth = "" as "" | "key" | "next" | "list"; // valor de Authorization: depois da chave, depois do nome num par, ou lista
+  const put = (start: number, end: number, value: string): void => {
+    parts.push(text.slice(cursor, start), JSON.stringify(value));
+    cursor = end;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === '"') {
+      const start = i++;
+      while (text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+      const value = JSON.parse(text.slice(start, i + 1)) as string;
+      let after = i + 1;
+      while (/\s/.test(text[after] ?? "")) after++;
+      let safe: string;
+      if (text[after] === ":") {
+        safe = redact(value);
+        secret = SECRET_KEY.test(value);
+        auth = AUTH_KEY.test(value) ? "key" : auth === "next" && /^value$/i.test(value) ? "next" : "";
+      } else {
+        safe = value && (secret || auth) ? "<redacted>" : redact(value);
+        if (auth !== "list") auth = !auth && !secret && /^(?:proxy-)?authorization$/i.test(value) ? "next" : "";
+        secret = false;
+      }
+      if (safe !== value) put(start, i + 1, safe);
+    } else if (/[-\d]/.test(c)) {
+      const start = i;
+      while (/[-+.\deE]/.test(text[i + 1] ?? "")) i++;
+      if (secret) put(start, i + 1, "<redacted>");
+    } else if (/[[\]{}]/.test(c)) {
+      auth = c === "[" && auth === "key" ? "list" : "";
+      secret = false;
+    } else if (c === ",") {
+      secret = false;
+      if (auth === "key") auth = "";
+    }
+  }
+  parts.push(text.slice(cursor));
+  return parts.join("");
+}
+
+function isJson(text: string): boolean {
+  if (!/^\s*[{["]/.test(text)) return false;
   try {
-    const parsed: unknown = JSON.parse(text);
-    const safe = JSON.stringify(redactValues(parsed));
-    return safe === JSON.stringify(parsed) ? text : safe;
+    JSON.parse(text);
+    return true;
   } catch {
-    return undefined; // não é JSON, ou é aninhado demais para percorrer: vale a redação por texto
+    return false;
   }
 }
 
@@ -183,11 +223,11 @@ export function redact(text: string): string {
     out = out.split(value).join("<redacted:env>");
   }
   out = redactPrivateKeys(out);
-  const json = redactJsonText(out);
-  if (json !== undefined) return json;
+  if (isJson(out)) return redactJson(out);
+  for (const re of URL_PASSWORD) out = out.replace(re, "$1<redacted>");
   out = out.replace(QUERY, (match, prefix: string, value: string) => (REFERENCE.test(value) ? match : `${prefix}<redacted>`));
   // Credencial Basic é sempre usuário:senha em base64; assim "Basic authentication" fica.
-  out = out.replace(BASIC, (match, prefix: string, value: string) => (Buffer.from(value, "base64").includes(":") ? `${prefix}<redacted>` : match));
+  out = out.replace(BASIC, (match, prefix: string, value: string) => (Buffer.from(value.replaceAll("\\", ""), "base64").includes(":") ? `${prefix}<redacted>` : match));
   for (const re of PATTERNS) {
     out = out.replace(re, (match, prefix?: unknown) =>
       typeof prefix === "string" && match.startsWith(prefix) ? `${prefix}<redacted>` : "<redacted>",
@@ -197,5 +237,5 @@ export function redact(text: string): string {
 }
 
 export function redactDeep<T>(value: T): T {
-  return redactValues(maskPrivateKeys(JSON.parse(JSON.stringify(value)))) as T;
+  return JSON.parse(redactJson(JSON.stringify(maskPrivateKeys(JSON.parse(JSON.stringify(value)))))) as T;
 }
