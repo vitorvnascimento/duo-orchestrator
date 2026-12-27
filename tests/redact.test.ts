@@ -278,6 +278,10 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     ["token=abc123|input_tokens:411|url:https://a.test/v1", "token=<redacted>|input_tokens:411|url:https://a.test/v1"],
     ['Authorization: Digest realm="A | b=B", response="fake12" | input_tokens=4', "Authorization: <redacted> <redacted>| input_tokens=4"],
     ['Authorization: Digest realm="A | b=B, response=fake12', "Authorization: <redacted> <redacted>"],
+    ["https://ana.silva:2026,FAKE@db.test/path", "https://ana.silva:<redacted>@db.test/path"],
+    ["token=abc|FAKEFAKE==", "token=<redacted>"],
+    ["DEPLOY_TOKEN=abc|FAKE:FAKE", "DEPLOY_TOKEN=<redacted>"],
+    ["Authorization: Digest a=b|response=FAKE", "Authorization: <redacted> <redacted>"],
     ["export token=KHQWX", "export token=<redacted>"],
     ["token=KHQWX", "token=<redacted>"],
     ["curl --data-urlencode 'token=abc,defghij' https://a.test/v", "curl --data-urlencode 'token=<redacted>' https://a.test/v"],
@@ -396,6 +400,7 @@ describe("credenciais em cabeçalho, variável, token e URL", () => {
     // Aspa seguida de muitos espaços no cabeçalho: já foi quadrático.
     const start = performance.now();
     redact(`'Authorization: Digest '${" ".repeat(200_000)}`);
+    for (const option of ["--data", "--form"]) redact(option + "a".repeat(1024 * 1024));
     assert.ok(performance.now() - start < 2000);
     assert.equal(redact(`password="${"\\\\$".repeat(4 * 1024 * 1024)}"`).length < 100, true);
     // Laço por caractere estouraria a pilha do motor de regex neste tamanho.
