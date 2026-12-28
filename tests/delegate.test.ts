@@ -1529,7 +1529,8 @@ it("persiste a ponte antes de publicar o slot, inclusive antes de iniciar o exec
 });
 
 it("quatro executores verificam patches próprios no mesmo run com deriva externa", async () => {
-  const s = setup();
+  // O primeiro executor espera o quarto abrir: o prazo dele precisa passar da espera de 80 s abaixo.
+  const s = setup({ limits: { timeoutSec: 120 } });
   const seed = await run(s, baseRequest("codex", { kind: "review" }));
   // Só um ponto de encontro garante os quatro abertos juntos: com a máquina cheia, um terminava antes de o outro abrir.
   const hold = join(dirname(s.root), `${basename(s.root)}-liberar`);
@@ -1537,7 +1538,7 @@ it("quatro executores verificam patches próprios no mesmo run com deriva extern
     runId: seed.summary.runId, taskKey: `paralelo-${i}`, isolation: "worktree", scope: { allowedPaths: ["src/"] },
   }), { FAKE_CLAUDE_HOLD: hold, FAKE_WRITE: JSON.stringify({ [`src/parte-${i}.ts`]: `export const parte = ${i};\n` }) }));
   let active = 0;
-  for (let i = 0; i < 4000; i++) {
+  for (const limit = Date.now() + 80_000; Date.now() < limit; ) {
     active = activeSlots(s.root).length;
     if (active === 4) break;
     await new Promise((resolve) => setTimeout(resolve, 20));

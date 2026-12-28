@@ -8,8 +8,8 @@ Local bridge between Claude Code, Codex and Gemini (`agy`) through their officia
 |---|---|
 | Install | `npm ci` |
 | Types only | `npm run typecheck` |
-| One test file | `npm run build && node --test --test-reporter=./scripts/compact-reporter.mjs dist/tests/<name>.test.js` |
-| Whole suite | `npm run test:fast` (prints failures and one summary line) |
+| Some test files | `npm run test:fast -- <name> <name>` (names without `.test.ts`) |
+| Whole suite | `npm run test:fast` (runs in parallel; prints failures and one summary line) |
 | Real batteries (use subscription quota) | `node tests/e2e/{real-e2e,gemini-e2e,quality-test}.mjs --confirm-quota --base <new folder> --only <ids>` |
 
 - While you work, run only the test files your change touches. Run the whole suite once, at the end.

@@ -43,7 +43,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test --test-concurrency=1 --test-reporter=tap \"dist/tests/*.test.js\"",
-    "test:fast": "npm run build && node --test --test-concurrency=4 --test-reporter=./scripts/compact-reporter.mjs \"dist/tests/*.test.js\"",
+    "test:fast": "npm run build && node scripts/test-fast.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "duo": "node dist/src/cli/main.js",
     "prepare": "npm run build"
